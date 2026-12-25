@@ -19,4 +19,11 @@ describe('Korean voices', () => {
     expect(browserKoVoice('ko-m2', list)?.lang).toBe('ko-KR'); // no Hyunsu here: any Korean voice
     expect(browserKoVoice('ko-m1', [voice('Daniel', 'en-GB')])).toBeUndefined();
   });
+
+  it('never gives a male voice a female one when a male one is there', () => {
+    const list = [voice('Microsoft SunHi Online (Natural)', 'ko-KR'), voice('Microsoft Hyunsu Online (Natural)', 'ko-KR'), voice('Microsoft Heami', 'ko-KR')];
+    expect(browserKoVoice('ko-m1', list)?.name).toMatch(/Hyunsu/); // no InJoon: the other male voice
+    expect(browserKoVoice('ko-m3', list)?.name).toMatch(/Hyunsu/);
+    expect(browserKoVoice('ko-f3', list)?.name).toMatch(/SunHi/);
+  });
 });

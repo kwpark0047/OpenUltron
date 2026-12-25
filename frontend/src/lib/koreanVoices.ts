@@ -38,9 +38,22 @@ export const KO_SAMPLE = '안녕하세요, 저는 울트론이에요. 오늘은 
 
 export const koVoice = (id: string | undefined): KoVoice => KO_VOICES.find((v) => v.id === id) ?? KO_VOICES[0];
 
-/** The browser voice for a Korean voice: the same Edge voice if the browser has it, else any Korean one. */
+// Korean voices that browsers and Windows ship, by the name's gender: a male voice must
+// never fall back to a female one (that made male 1 and 3 sound like female 1).
+const FEMALE = /SunHi|Heami|JiMin|SeoHyeon|SoonBok|YuJin|Yuna|Google|female|여성|여자/i;
+const MALE = /InJoon|Hyunsu|BongJin|GookMin|\bmale\b|남성|남자/i;
+
+/** The browser voice for a Korean voice: the same Edge voice if the browser has it, else one of the same gender, else any Korean one. */
 export function browserKoVoice(id: string | undefined, voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
   const want = koVoice(id);
   const korean = voices.filter((v) => /^ko[-_]/i.test(v.lang));
-  return korean.find((v) => want.match.test(v.name)) || korean.find((v) => /Natural|Online/i.test(v.name)) || korean[0];
+  const natural = (v: SpeechSynthesisVoice) => /Natural|Online/i.test(v.name);
+  const same = korean.filter((v) => (want.male ? MALE.test(v.name) && !FEMALE.test(v.name) : FEMALE.test(v.name)));
+  return (
+    korean.find((v) => want.match.test(v.name)) ||
+    same.find(natural) ||
+    same[0] ||
+    korean.find(natural) ||
+    korean[0]
+  );
 }

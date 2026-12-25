@@ -2057,8 +2057,38 @@ def reply_stream(conv: str, messages: list[dict[str, Any]]):
             yield item
 
 
-def reply_events(conv: str, messages: list[dict[str, Any]]):
+# The answer language the HUD picked (Settings > Language you speak), as words the
+# model follows. English needs no rule: it is what the rest of the prompt is in.
+_REPLY_LANGUAGES = {
+    "ko-KR": "Korean, written in Hangul, in polite speech (존댓말)",
+    "hi-IN": "simple spoken Hindi written in Devanagari",
+    "pt-BR": "Brazilian Portuguese",
+}
+
+
+def _language_rule(language: str | None) -> str:
+    """The closing rule on the answer's language: the HUD's choice, else ULTRON_REPLY_LANGUAGE.
+
+    It goes last, after the English tool notes, because small models answer in the
+    language of the last thing they read."""
+    words = (
+        _REPLY_LANGUAGES.get(language or "")
+        or os.environ.get("ULTRON_REPLY_LANGUAGE", "").strip()
+    )
+    if not words:
+        return ""
+    return (
+        f" Write your answer in {words}, whatever language the request, the tools or "
+        "the notes above are in. Keep names of apps, files and products as they are."
+    )
+
+
+def reply_events(
+    conv: str, messages: list[dict[str, Any]], language: str | None = None
+):
     """Like reply_stream, but also yields small status dicts for the HUD orb.
+
+    language: the answer language the HUD picked ("ko-KR"); see _language_rule.
 
     Text comes as str. Status comes as dicts:
     {"type": "effort", "level": "easy" | "normal" | "hard", "round": n} as the
@@ -2186,7 +2216,8 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
                 if live and "page open in the user's" in live
                 else "desktop_elements first to see the screen"
             )
-            + "); never say it's done without a tool doing it.",
+            + "); never say it's done without a tool doing it."
+            + _language_rule(language),
         }
     )
     nudged = shown = checked = False
@@ -2388,6 +2419,8 @@ class _ReplyRequest(BaseModel):
     image: str | None = Field(None, max_length=3_000_000)
     # Heard rather than typed: answering a pending action then needs a voice match.
     spoken: bool = False
+    # Settings > Language you speak ("ko-KR"): the answer is written in it.
+    reply_language: str | None = Field(None, pattern=r"^[a-z]{2}-[A-Z]{2}$")
 
 
 # A status frame in the reply stream: ASCII record separator, one JSON line.
@@ -2513,7 +2546,9 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
                     yield event_frame({"type": "tool", "name": "look", "phase": "end"})
                 logger.info("Vision mode saw: %s", seen[:160])
                 messages = vision_mode.with_view(messages, seen)
-            for item in reply_events(req.conversation_id, messages):
+            # Only when picked, so callers that know just (conv, messages) still fit.
+            lang = {"language": req.reply_language} if req.reply_language else {}
+            for item in reply_events(req.conversation_id, messages, **lang):
                 if isinstance(item, str):
                     said += item
                     if re.search(r"[.!?।]\s*$", said):
@@ -2687,15 +2722,19 @@ def ultron_speak(req: _SpeakRequest, request: Request) -> Response:
     _check(request, json_body=True)
     from ultron import ultron_voice
 
+    name = ultron_voice.pick(req.text, preset=req.voice)[0]
     try:
         audio, sr = ultron_voice.synth(req.text, preset=req.voice)
     except Exception as exc:
-        logger.warning("Ultron voice failed: %s", type(exc).__name__)
-        raise HTTPException(status_code=503, detail="voice unavailable") from exc
+        logger.warning("Ultron voice %s failed: %s: %s", name, type(exc).__name__, exc)
+        raise HTTPException(
+            status_code=503, detail=f"voice unavailable ({name}: {type(exc).__name__})"
+        ) from exc
     return Response(
         ultron_voice.wav_bytes(audio, sr),
         media_type="audio/wav",
-        headers={"Cache-Control": "no-store"},
+        # Which Edge voice spoke, so Settings can say what you heard.
+        headers={"Cache-Control": "no-store", "X-Ultron-Voice": name},
     )
 
 

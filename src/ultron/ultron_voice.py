@@ -68,6 +68,19 @@ def voice_for(text: str, voice: str | None = None) -> str:
     return chosen
 
 
+def pick(
+    text: str, voice: str | None = None, preset: str | None = None
+) -> tuple[str, str, str, bool]:
+    """(Edge voice, pitch, rate, natural) for this text.
+
+    natural: a KOREAN_PRESETS voice reads Korean text plainly, without the effect;
+    anything else keeps the Ultron voice and its pitch."""
+    if preset in KOREAN_PRESETS and is_korean(text) and not is_hindi(text):
+        name, pitch, rate = KOREAN_PRESETS[preset]
+        return name, pitch, rate, True
+    return voice_for(text, voice), PITCH, RATE, False
+
+
 def fx(audio: np.ndarray, sr: int, amount: float | None = None) -> np.ndarray:
     """Metallic resonance + a second, slightly late voice + a faint digital buzz."""
     from scipy.signal import butter, lfilter
@@ -119,11 +132,7 @@ def synth(
     import edge_tts
     import soundfile as sf
 
-    natural = preset in KOREAN_PRESETS and is_korean(text) and not is_hindi(text)
-    if natural:
-        name, pitch, rate = KOREAN_PRESETS[preset]
-    else:
-        name, pitch, rate = voice_for(text, voice), PITCH, RATE
+    name, pitch, rate, natural = pick(text, voice, preset)
 
     async def grab() -> bytes:
         buf = b""

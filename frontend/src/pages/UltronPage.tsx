@@ -259,6 +259,11 @@ async function* streamTokens(url: string, body: object, signal: AbortSignal, hea
 
 /** Ultron's voice from the local server (deep neural voice + metallic effect). */
 async function ultronSpeech(text: string, signal?: AbortSignal, koVoice?: KoVoiceId): Promise<Blob> {
+  return (await ultronVoice(text, signal, koVoice)).blob;
+}
+
+/** The PC's voice, and which Edge voice spoke (the server says so in a header). */
+async function ultronVoice(text: string, signal?: AbortSignal, koVoice?: KoVoiceId): Promise<{ blob: Blob; voice: string }> {
   const r = await fetch(hub() + '/v1/ultron/speak', {
     method: 'POST',
     headers: authHeaders({ 'Content-Type': 'application/json' }),
@@ -266,8 +271,8 @@ async function ultronSpeech(text: string, signal?: AbortSignal, koVoice?: KoVoic
     body: JSON.stringify({ text: text.slice(0, 1500), ...(koVoice ? { voice: koVoice } : {}) }),
     signal,
   });
-  if (!r.ok) throw new Error(`voice ${r.status}`);
-  return r.blob();
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `voice ${r.status}`);
+  return { blob: await r.blob(), voice: r.headers.get('X-Ultron-Voice') || '' };
 }
 
 /** A browser voice for one language: a natural (neural) one first. */
@@ -1103,9 +1108,11 @@ export function UltronPage() {
       const speak = (sentence: string) => {
         const clean = cleanForSpeech(sentence, s.creator);
         if (!/[a-z0-9\u0900-\u097f\uac00-\ud7a3]/i.test(clean)) return; // Hindi- and Korean-only sentences are speech too
-        // Korean goes to the chosen natural Korean voice on the PC: Kokoro has none.
+        // Korean goes to the chosen natural Korean voice on the PC, whatever the engine:
+        // Kokoro has no Korean, and a browser has one or two Korean voices, not six.
+        const korean = isKorean(clean) && (engine !== 'browser' || !onPhone());
         const audio =
-          engine !== 'browser' && isKorean(clean)
+          korean
             ? ultronSpeech(clean, abort.signal, s.koVoice).catch(() => null)
             : engine === 'kokoro'
               ? synthesizeSpeech(clean, { voiceId: s.kokoroVoice, speed: s.rate, signal: abort.signal }).catch(() => null)
@@ -1117,7 +1124,7 @@ export function UltronPage() {
           const blob = await audio;
           if (runId !== runIdRef.current) return;
           if (phaseRef.current !== 'speaking') go('speaking');
-          if (engine !== 'browser' && blob) await playKokoro(blob, runId);
+          if ((engine !== 'browser' || korean) && blob) await playKokoro(blob, runId);
           else await playBrowser(clean, runId);
         });
       };
@@ -1204,6 +1211,8 @@ export function UltronPage() {
               messages,
               events: true,
               image: image || undefined,
+              // The brain's own notes are English: this keeps the answer in the language picked here.
+              reply_language: /^en/.test(s.lang) ? undefined : s.lang,
             }),
             signal: abort.signal,
           });
@@ -1319,18 +1328,31 @@ export function UltronPage() {
 
   /** Settings: say a short line in one of the Korean voices, so you can hear it before you pick it. */
   const [previewing, setPreviewing] = useState<KoVoiceId | null>(null);
+  const [koNote, setKoNote] = useState(''); // which voice the preview really used, and why
   const previewKo = useCallback(
     async (id: KoVoiceId) => {
       interrupt();
       const runId = ++runIdRef.current;
       setPreviewing(id);
+      setKoNote('');
       spokenRef.current = KO_SAMPLE;
       go('speaking');
-      // The PC's voice when it answers, the browser's or the phone's own otherwise.
-      const blob = isSynced() && settingsRef.current.engine !== 'browser' ? await ultronSpeech(KO_SAMPLE, undefined, id).catch(() => null) : null;
+      // The PC's Edge voice whenever the PC answers: only it has all six voices.
+      let why = '';
+      const pc = isSynced() ? await ultronVoice(KO_SAMPLE, undefined, id).catch((e: Error) => ((why = e.message), null)) : null;
       if (runId === runIdRef.current) {
-        if (blob) await playKokoro(blob, runId);
-        else await playBrowser(KO_SAMPLE, runId, id);
+        const name = koVoice(id).name;
+        if (pc) {
+          setKoNote(t('{name}: the PC’s voice ({voice}).', { name, voice: pc.voice || koVoice(id).edge }));
+          await playKokoro(pc.blob, runId);
+        } else {
+          const local = onPhone() ? '' : browserKoVoice(id, speechSynthesis.getVoices())?.name;
+          setKoNote(
+            (why ? t('The PC’s voice didn’t answer ({why}). ', { why }) : '') +
+              (local ? t('{name}: this device’s voice ({voice}), which may sound like another one.', { name, voice: local }) : t('{name}: this device’s own voice.', { name })),
+          );
+          await playBrowser(KO_SAMPLE, runId, id);
+        }
       }
       markSpoke();
       setPreviewing((now) => (now === id ? null : now));
@@ -1350,7 +1372,7 @@ export function UltronPage() {
       go('speaking');
       for (const part of shown.match(/[^.!?…।]+[.!?…।]*\s*/g) || [shown]) {
         if (runId !== runIdRef.current) return;
-        if (s.engine !== 'browser') {
+        if (s.engine !== 'browser' || (isKorean(part) && !onPhone())) {
           const blob = await (s.engine === 'ultron' || isKorean(part)
             ? ultronSpeech(part, undefined, isKorean(part) ? s.koVoice : undefined)
             : synthesizeSpeech(part, { voiceId: s.kokoroVoice, speed: s.rate })).catch(() => null);
@@ -1447,7 +1469,7 @@ export function UltronPage() {
     if (!blob || blob.size < 2000) return resume();
     try {
       // Only the owner's voice gets answered here too (a no-op until a voice is learned).
-      const [{ text }, owner] = await Promise.all([transcribeAudio(blob, 'utterance.webm'), isOwnerBlob(blob)]);
+      const [{ text }, owner] = await Promise.all([transcribeAudio(blob, 'utterance.webm', /^en/.test(settingsRef.current.lang) ? undefined : settingsRef.current.lang.split('-')[0]), isOwnerBlob(blob)]);
       const said = (text || '').trim();
       if (said && !owner.owner && !STOP_WORDS.test(said)) {
         say({ role: 'system', text: ignoredNote(said, owner) });
@@ -2522,6 +2544,7 @@ export function UltronPage() {
                     </button>
                   </div>
                 ))}
+                {koNote && <p className="jv-hint" role="status">{koNote}</p>}
                 <p className="jv-hint">{t('Korean replies are read in this voice. The PC uses Microsoft Edge’s free natural voices; without the PC, the closest voice on this device.')}</p>
               </fieldset>
             )}

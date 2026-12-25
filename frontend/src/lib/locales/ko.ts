@@ -641,4 +641,8 @@ export const ko: Record<string, string> = {
   'Playing…': '재생 중…',
   'Korean replies are read in this voice. The PC uses Microsoft Edge’s free natural voices; without the PC, the closest voice on this device.':
     '한국어 답변을 이 목소리로 읽어요. PC에서는 Microsoft Edge의 무료 자연어 음성을 쓰고, PC가 없으면 이 기기에서 가장 비슷한 목소리를 써요.',
+  '{name}: the PC’s voice ({voice}).': '{name}: PC 목소리({voice})로 들려 드렸어요.',
+  'The PC’s voice didn’t answer ({why}). ': 'PC 목소리가 응답하지 않았어요({why}). ',
+  '{name}: this device’s voice ({voice}), which may sound like another one.': '{name}: 이 기기의 목소리({voice})로 들려 드렸어요. 다른 목소리와 비슷하게 들릴 수 있어요.',
+  '{name}: this device’s own voice.': '{name}: 이 기기 자체 목소리로 들려 드렸어요.',
 };
