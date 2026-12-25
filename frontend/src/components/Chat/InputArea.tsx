@@ -20,7 +20,8 @@ import type {
   TokenUsage,
   ToolCallInfo,
 } from '../../types';
-import { t } from '../../lib/i18n';
+import { t, uiLang } from '../../lib/i18n';
+import { koreanServerError } from '../../lib/language';
 
 // While Deep Research is toggled on, poll connected sources for sync
 // progress so we can surface "Searching over N items — sync in progress"
@@ -436,7 +437,8 @@ export function InputArea() {
             routedEngine = engineFromCompletionChunk(data) ?? routedEngine;
             if (delta?.content) {
               if (!ttftMs) ttftMs = Date.now() - startTime;
-              accumulatedContent += delta.content;
+              // A server failure line reads as one Korean sentence on a Korean screen.
+              accumulatedContent += uiLang() === 'ko' ? koreanServerError(delta.content) : delta.content;
               setStreamState({ content: accumulatedContent, phase: '' });
 
               const now = Date.now();

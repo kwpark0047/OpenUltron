@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHindi, isKorean, isKoreanNewChat, isKoreanStop, KOREAN_WAKE, replyIn } from './language';
+import { isHindi, isKorean, isKoreanNewChat, isKoreanStop, KOREAN_WAKE, replyIn, koreanServerError, wakeOnlyReply } from './language';
 
 describe('isHindi (which voice reads it)', () => {
   it.each(['आज मौसम अच्छा है', 'YouTube Music खोल दिया, sir', 'नमस्ते'])('Hindi: %s', (t) => expect(isHindi(t)).toBe(true));
@@ -47,5 +47,24 @@ describe('Korean', () => {
     expect(wake.test('울트런, 음악 꺼 줘')).toBe(true);
     expect(wake.test('오늘 날씨 어때')).toBe(false);
     expect('울트론아, 오늘 날씨 어때'.replace(new RegExp(`^.*?${KOREAN_WAKE}[,.!?]?\\s*`), '')).toBe('오늘 날씨 어때');
+  });
+});
+
+describe('Korean server errors and the wake-only reply', () => {
+  it('turns the NVIDIA 404 line into Korean without the URL', () => {
+    const raw = "Sorry, an error occurred: Client error '404 Not Found' for url 'https://integrate.api.nvidia.com/v1/chat/completions'";
+    const ko = koreanServerError(raw);
+    expect(ko).toContain('404');
+    expect(ko).not.toContain('http');
+  });
+  it('leaves an ordinary reply alone', () => {
+    expect(koreanServerError('안녕하세요.')).toBe('안녕하세요.');
+  });
+  it('answers only the name with 네? in Korean', () => {
+    expect(wakeOnlyReply('ko-KR')).toBe('네?');
+    expect(wakeOnlyReply('en-US')).toBe('Yes?');
+  });
+  it.each(['얼트롬 내 말 들려?', '네 올초론.'])('hears the wake word in: %s', (said) => {
+    expect(new RegExp(KOREAN_WAKE).test(said)).toBe(true);
   });
 });

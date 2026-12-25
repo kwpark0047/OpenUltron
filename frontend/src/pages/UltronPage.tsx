@@ -5,7 +5,7 @@ import { ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Se
 import { authHeaders, fetchUltronDiagnostics, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
-import { isHindi, isKorean, isKoreanNewChat, isKoreanStop, KOREAN_WAKE, replyIn } from '../lib/language';
+import { isHindi, isKorean, isKoreanNewChat, isKoreanStop, KOREAN_WAKE, koreanServerError, replyIn, wakeOnlyReply } from '../lib/language';
 import { isBargeIn, isPastEcho } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, isOwnerBlob, type Verdict } from '../lib/voiceCheck';
@@ -1275,7 +1275,7 @@ export function UltronPage() {
       }
       for (const [url, req, headers] of full ? [] : routes) {
         try {
-          for await (const { delta } of streamTokens(url, req, abort.signal, headers)) feed(delta);
+          for await (const { delta } of streamTokens(url, req, abort.signal, headers)) feed(/^ko/.test(s.lang) ? koreanServerError(delta) : delta);
           break;
         } catch (e) {
           if (runId !== runIdRef.current) return;
@@ -1457,7 +1457,7 @@ export function UltronPage() {
         const awake = Date.now() < awakeRef.current;
         if (!awake && !WAKE.test(said)) return ignore('no “Ultron” wake word — turn it off in Settings to talk freely');
         if (!awake) orbBeat('wakeAt');
-        said = said.replace(new RegExp(`^.*?${WAKE.source}[,.!?]?\\s*`, 'i'), '') || 'Yes?';
+        said = said.replace(new RegExp(`^.*?${WAKE.source}[,.!?]?\\s*`, 'i'), '') || wakeOnlyReply(settingsRef.current.lang);
       }
       await respond(said, true);
     },
