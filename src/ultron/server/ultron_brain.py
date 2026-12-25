@@ -50,7 +50,9 @@ CLOUD_MODEL = (
 # The brain that picks tools; another model here falls back to the combo when it fails.
 # ponytail: measured 2026-12-15 on replayed real requests: Nemotron Super only *said* it
 # was acting, MiniMax M3.1 acted right but took ~60 s a command. The combo stays.
-BRAIN_MODEL = os.environ.get("ULTRON_BRAIN_MODEL", CLOUD_MODEL)
+# An empty line in cloud-keys.env ("ULTRON_BRAIN_MODEL=") means "the default", not a
+# model called "": sent as is, the provider answers 404 (seen with NVIDIA).
+BRAIN_MODEL = (os.environ.get("ULTRON_BRAIN_MODEL") or "").strip() or CLOUD_MODEL
 # Any OpenAI-compatible provider instead of OmniRoute: ULTRON_PROVIDER=gemini and its
 # key in ~/.openjarvis/cloud-keys.env (ULTRON_BRAIN_MODEL picks another model).
 # ponytail: one provider at a time; failover across providers is OmniRoute's job (#50).
@@ -89,12 +91,14 @@ def _endpoint(model: str) -> tuple[str, dict[str, str], str]:
     from ultron.server.cloud_router import _load_keys
 
     base, key_name, default = PROVIDERS[name]
-    base = os.environ.get("ULTRON_API_BASE", base).rstrip("/")
+    base = ((os.environ.get("ULTRON_API_BASE") or "").strip() or base).rstrip("/")
     key = os.environ.get(key_name) or _load_keys().get(key_name, "")
+    model = (model or "").strip()
     if model in (
+        "",
         CLOUD_MODEL,
         "ultron-free",
-    ):  # OmniRoute's combo name means nothing to a provider
+    ):  # OmniRoute's combo name (or no model at all) means nothing to a provider
         model = default
     elif name == "nvidia" and model.startswith("nvidia/") and model.count("/") >= 2:
         model = model.removeprefix("nvidia/")
