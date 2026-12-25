@@ -11,6 +11,7 @@ import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusa
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, isOwnerBlob, type Verdict } from '../lib/voiceCheck';
 import { monthStats } from '../lib/supportStats';
 import { messageTime, stampLines } from '../lib/msgTime';
+import { afterFuzzyWake } from '../lib/koreanWake';
 import { shouldAutoStartMic, transcriptStandbyHint } from '../lib/handsFree';
 import { useSupporter } from '../lib/early';
 import { checkKey, saveKey } from '../lib/license';
@@ -1490,9 +1491,11 @@ export function UltronPage() {
         // Only the first question needs the wake word; follow-ups within
         // FOLLOW_UP_MS of Ultron finishing a reply are heard directly.
         const awake = Date.now() < awakeRef.current;
-        if (!awake && !WAKE.test(said)) return ignore('no “Ultron” wake word — turn it off in Settings to talk freely');
+        // Korean: a first word that only sounds like the name (지은이, 진희) wakes too.
+        const fuzzy = /^ko/.test(settingsRef.current.lang) && !WAKE.test(said) ? afterFuzzyWake(said, settingsRef.current.koWake ?? 'jini') : null;
+        if (!awake && !WAKE.test(said) && fuzzy === null) return ignore('no “Ultron” wake word — turn it off in Settings to talk freely');
         if (!awake) orbBeat('wakeAt');
-        said = said.replace(new RegExp(`^.*?${WAKE.source}[,.!?]?\\s*`, 'i'), '') || wakeOnlyReply(settingsRef.current.lang);
+        said = (fuzzy ?? said.replace(new RegExp(`^.*?${WAKE.source}[,.!?]?\\s*`, 'i'), '')) || wakeOnlyReply(settingsRef.current.lang);
       }
       await respond(said, true);
     },
