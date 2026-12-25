@@ -1,0 +1,14 @@
+{
+  "code": "ko",
+  "name": "Korean",
+  "script": "[\uac00-\ud7a3\u3131-\u318e]",
+  "tts_voice": "ko-KR-InJoonNeural",
+  "yes": "네|예|응|그래(요)?|좋아(요)?|보내(줘|요|주세요)?|해(줘|요|주세요)|진행(해(줘|요|주세요)?)?|확인",
+  "yes_and": "네|예|응|그래(요)?|좋아(요)?",
+  "no": "아니(요|야)?|아뇨|취소(해(줘|요|주세요)?)?|하지 ?마(세요)?|그만\\w*|멈춰\\w*",
+  "remember": "기억\\s*해\\w*|기억하\\w*|잊지\\s*마\\w*|메모\\s*해\\w*|저장\\s*해\\w*",
+  "forget": "잊어\\w*|지워\\w*|삭제\\w*",
+  "remind": "알려\\s*줘\\w*|알림\\w*|리마인드\\w*|깨워\\w*|알람\\w*",
+  "latin_words": [],
+  "checked_by": "drafted by Claude; needs a native Korean speaker to confirm every phrase before release"
+}

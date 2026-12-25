@@ -11,6 +11,7 @@ import { SOURCE_CATALOG } from '../../types/connectors';
 import { connectSource, getConnector } from '../../lib/connectors-api';
 import { getBase } from '../../lib/api';
 import type { ConnectRequest, ConnectorMeta } from '../../types/connectors';
+import { t } from '../../lib/i18n';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -103,7 +104,7 @@ function FilesystemPanel({
           type="text"
           value={path}
           onChange={(e) => setPath(e.target.value)}
-          placeholder="/Users/you/Documents/..."
+          placeholder={t('/Users/you/Documents/...')}
           className="flex-1 px-3 py-2 rounded-lg text-sm outline-none"
           style={{
             background: 'var(--color-surface)',
@@ -190,7 +191,7 @@ function OAuthPanel({
       {waiting ? (
         <div className="flex items-center gap-2 text-sm" style={{ color: 'var(--color-accent)' }}>
           <Loader2 size={16} className="animate-spin" />
-          Waiting for authorization...
+          {t('Waiting for authorization...')}
         </div>
       ) : (
         <button
@@ -240,7 +241,7 @@ function LocalPanel({
           color: 'var(--color-text-secondary)',
         }}
       >
-        <strong>System Settings</strong> → Privacy &amp; Security → Full Disk Access →
+        <strong>{t('System Settings')}</strong> → Privacy &amp; Security → Full Disk Access →
         enable Ultron
       </div>
       <button
@@ -534,7 +535,7 @@ export function SourceConnectFlow({
       <div className="w-48 shrink-0 flex flex-col gap-1 py-1">
         <p className="text-xs font-semibold uppercase tracking-wider mb-2"
           style={{ color: 'var(--color-text-tertiary)' }}>
-          Sources
+          {t('Sources')}
         </p>
         {entries.map((entry, idx) => {
           const card = SOURCE_CATALOG.find((c) => c.connector_id === entry.id);
@@ -579,7 +580,7 @@ export function SourceConnectFlow({
               <div className="flex items-center gap-2 text-sm"
                 style={{ color: 'var(--color-accent)' }}>
                 <CheckCircle2 size={18} />
-                Connected
+                {t('Connected')}
               </div>
             ) : activeCard.steps ? (
               <StepByStepPanel
@@ -618,7 +619,7 @@ export function SourceConnectFlow({
           <div className="flex flex-col items-center justify-center flex-1 gap-3">
             <CheckCircle2 size={32} style={{ color: 'var(--color-accent)' }} />
             <p className="text-base font-semibold" style={{ color: 'var(--color-text)' }}>
-              All sources configured
+              {t('All sources configured')}
             </p>
           </div>
         )}

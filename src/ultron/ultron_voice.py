@@ -26,6 +26,8 @@ HINDI_VOICE = os.environ.get("ULTRON_HINDI_VOICE", languages.get("hi")["tts_voic
 # way, and the Hindi voice reads it far better (Whisper check: 0.97 vs 0.78 match).
 # ponytail: a word list, not a language model; grow it from what Ultron actually says.
 _HINGLISH = set(languages.get("hi")["latin_words"])
+# Korean (Hangul) gets a Korean voice the same way, unless ULTRON_VOICE is one already.
+KOREAN_VOICE = os.environ.get("ULTRON_KOREAN_VOICE", languages.get("ko")["tts_voice"])
 
 
 def is_hindi(text: str) -> bool:
@@ -35,6 +37,21 @@ def is_hindi(text: str) -> bool:
     words = re.findall(r"[a-z]+", text.lower())
     hits = sum(w in _HINGLISH for w in words)
     return hits >= 2 and hits >= 0.25 * len(words)
+
+
+def is_korean(text: str) -> bool:
+    """Any Hangul letter: an English voice cannot read it at all."""
+    return bool(re.search(languages.get("ko")["script"], text))
+
+
+def voice_for(text: str, voice: str | None = None) -> str:
+    """The voice that can read this text: Hindi and Korean get their own."""
+    chosen = voice or VOICE
+    if is_hindi(text):
+        return HINDI_VOICE
+    if is_korean(text) and not chosen.lower().startswith("ko-"):
+        return KOREAN_VOICE
+    return chosen
 
 
 def fx(audio: np.ndarray, sr: int, amount: float | None = None) -> np.ndarray:
@@ -86,7 +103,7 @@ def synth(text: str, voice: str | None = None) -> tuple[np.ndarray, int]:
         buf = b""
         async for chunk in edge_tts.Communicate(
             text,
-            HINDI_VOICE if is_hindi(text) else voice or VOICE,
+            voice_for(text, voice),
             rate=RATE,
             pitch=PITCH,
         ).stream():
@@ -125,6 +142,8 @@ if __name__ == "__main__":
     assert is_hindi("नमस्ते सर")
     assert not is_hindi("It's 12:26 AM. Your latest email is from GitHub.")
     assert not is_hindi("Open my email and read the latest message to me.")
+    assert is_korean("안녕하세요") and not is_korean("Hello, sir.")
+    assert voice_for("안녕하세요") == KOREAN_VOICE
     print("ultron fx ok")
     if len(sys.argv) > 1:  # python -m ultron.ultron_voice out.wav "text"
         a, r = synth(

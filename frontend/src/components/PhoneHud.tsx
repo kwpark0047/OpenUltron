@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ArrowUp, Camera, Crosshair, MessageSquareText, Mic, Orbit, PersonStanding, Settings2, Square, X } from 'lucide-react';
 import { openKeyPage } from '../lib/brain';
 import { allowPilot } from '../lib/pilot';
+import { t, t as tr } from '../lib/i18n';
 
 /**
  * The phone's face: one living core, one line of large text, one glass dock in thumb
@@ -96,13 +97,13 @@ export function PhoneHud(p: {
 
       <header className="ph-top">
         <div className="ph-id">
-          <b>ULTRON</b>
+          <b>{t('ULTRON')}</b>
           <span className={p.linked ? 'on' : ''}>{p.linked ? 'Linked to your PC' : 'Standalone'}</span>
         </div>
         <button className="ph-ico" onClick={p.onLook} aria-label={p.look === 'orb' ? 'Show the humanoid' : 'Show the orb'}>
           {p.look === 'orb' ? <PersonStanding size={22} /> : <Orbit size={22} />}
         </button>
-        <button className="ph-ico" onClick={() => p.onSheet('chat')} aria-label="Chat and activity">
+        <button className="ph-ico" onClick={() => p.onSheet('chat')} aria-label={t('Chat and activity')}>
           <MessageSquareText size={22} />
         </button>
         <button className={`ph-ico ${p.update ? 'ph-dot' : ''}`} onClick={p.onSettings} aria-label={p.update ? 'Settings, an update is ready' : 'Settings'}>
@@ -128,8 +129,8 @@ export function PhoneHud(p: {
 
       {!talked && !p.vision && (
         <div className="ph-ideas">
-          <button onClick={p.onVision}><Camera size={16} aria-hidden /> Ask about what you see</button>
-          <button onClick={p.onPilot}><Crosshair size={16} aria-hidden /> Pilot: I use your phone for you</button>
+          <button onClick={p.onVision}><Camera size={16} aria-hidden /> {t('Ask about what you see')}</button>
+          <button onClick={p.onPilot}><Crosshair size={16} aria-hidden /> {t('Pilot: I use your phone for you')}</button>
           {IDEAS.map((i) => <button key={i} onClick={() => p.onAsk(i)}>{i}</button>)}
         </div>
       )}
@@ -141,10 +142,10 @@ export function PhoneHud(p: {
         <button type="button" className={`ph-ico ${p.pilot ? 'on' : ''}`} onClick={p.onPilot} aria-pressed={p.pilot} aria-label={p.pilot ? 'Switch Pilot off' : 'Switch Pilot on'}>
           <Crosshair size={22} />
         </button>
-        <label className="sr-only" htmlFor="ph-input">Message Ultron</label>
+        <label className="sr-only" htmlFor="ph-input">{t('Message Ultron')}</label>
         <input id="ph-input" value={p.draft} onChange={(e) => p.onDraft(e.target.value)} placeholder={p.pilot ? 'What should I do?' : p.vision ? 'Ask about this' : 'Ask Ultron'} autoComplete="off" enterKeyHint="send" />
         {typed ? (
-          <button type="submit" className="ph-go" aria-label="Send"><ArrowUp size={24} /></button>
+          <button type="submit" className="ph-go" aria-label={t('Send')}><ArrowUp size={24} /></button>
         ) : (
           <button type="button" className="ph-go" onClick={p.onCore} aria-label={busy ? 'Stop' : phase === 'listening' ? 'Stop listening' : 'Talk'}>
             {busy ? <Square size={18} fill="currentColor" /> : phase === 'listening' ? <span className="ph-bars" aria-hidden><i /><i /><i /><i /></span> : <Mic size={24} />}
@@ -154,23 +155,23 @@ export function PhoneHud(p: {
 
       {p.sheet && (
         <div className="ph-scrim" onClick={() => p.onSheet(null)}>
-          <section className="ph-sheet" role="dialog" aria-label="Chat and activity" onClick={(e) => e.stopPropagation()}>
+          <section className="ph-sheet" role="dialog" aria-label={t('Chat and activity')} onClick={(e) => e.stopPropagation()}>
             <header>
               <div className="ph-tabs" role="tablist">
                 {(['chat', 'activity', 'pc'] as const).map((t) => (
                   <button key={t} role="tab" aria-selected={p.sheet === t} onClick={() => p.onSheet(t)}>
-                    {{ chat: 'Chat', activity: 'Activity', pc: 'My PC' }[t]}
+                    {tr({ chat: 'Chat', activity: 'Activity', pc: 'My PC' }[t])}
                   </button>
                 ))}
               </div>
-              <button className="ph-ico" onClick={() => p.onSheet(null)} aria-label="Close"><X size={22} /></button>
+              <button className="ph-ico" onClick={() => p.onSheet(null)} aria-label={t('Close')}><X size={22} /></button>
             </header>
             <div className="ph-body" ref={chatRef} role="tabpanel">
               {p.sheet === 'chat' &&
                 (log.length ? (
                   log.map((l, i) => <p key={i} className={`ph-msg ph-${l.role}`}>{l.text || '···'}</p>)
                 ) : (
-                  <p className="ph-empty">Your chats with Ultron show up here.</p>
+                  <p className="ph-empty">{t('Your chats with Ultron show up here.')}</p>
                 ))}
               {p.sheet === 'activity' && p.activity}
               {p.sheet === 'pc' && p.pc}
@@ -181,28 +182,28 @@ export function PhoneHud(p: {
 
       {p.pilotCard && (
         <div className="ph-scrim" onClick={() => p.onPilotCard('close')}>
-          <section className="ph-sheet ph-pilot" role="dialog" aria-label="Pilot" onClick={(e) => e.stopPropagation()}>
+          <section className="ph-sheet ph-pilot" role="dialog" aria-label={t('Pilot')} onClick={(e) => e.stopPropagation()}>
             <header>
-              <h2>Pilot is a premium feature. You get it free.</h2>
-              <button className="ph-ico" onClick={() => p.onPilotCard('close')} aria-label="Close"><X size={22} /></button>
+              <h2>{t('Pilot is a premium feature. You get it free.')}</h2>
+              <button className="ph-ico" onClick={() => p.onPilotCard('close')} aria-label={t('Close')}><X size={22} /></button>
             </header>
-            <p>One person builds this. If it helps you, please give something back: a star costs nothing, a chai is ₹50, a coffee ₹200.</p>
+            <p>{t('One person builds this. If it helps you, please give something back: a star costs nothing, a chai is ₹50, a coffee ₹200.')}</p>
             <div className="ph-give">
-              <button onClick={() => void openKeyPage('star')}>⭐ Give a star</button>
-              <button onClick={() => p.onPilotCard('coffee')}>☕ Chai or coffee</button>
+              <button onClick={() => void openKeyPage('star')}>{t('⭐ Give a star')}</button>
+              <button onClick={() => p.onPilotCard('coffee')}>{t('☕ Chai or coffee')}</button>
             </div>
             {p.pilotCard === 'old' ? (
-              <p>Pilot needs Android 11 or newer.</p>
+              <p>{t('Pilot needs Android 11 or newer.')}</p>
             ) : p.pilotCard === 'off' ? (
               <>
-                <p>First, allow it once: in Android’s Accessibility settings, open <b>Ultron Pilot</b> and switch it on. Then tap Pilot here again.</p>
-                <p className="ph-fine">Is it greyed out? Open Ultron’s App info in Android settings, tap the three dots, then “Allow restricted settings”.</p>
-                <button className="ph-start" onClick={() => (p.onPilotCard('close'), void allowPilot())}>Open Android settings</button>
+                <p>{t('First, allow it once: in Android’s Accessibility settings, open')} <b>{t('Ultron Pilot')}</b> {t('and switch it on. Then tap Pilot here again.')}</p>
+                <p className="ph-fine">{t('Is it greyed out? Open Ultron’s App info in Android settings, tap the three dots, then “Allow restricted settings”.')}</p>
+                <button className="ph-start" onClick={() => (p.onPilotCard('close'), void allowPilot())}>{t('Open Android settings')}</button>
               </>
             ) : (
               <>
-                <p className="ph-fine">Pilot sends the words on your screen to the AI you chose. It asks before it sends, buys or deletes, never types passwords, and stays out of banking apps. Stop it with STOP.</p>
-                <button className="ph-start" onClick={() => p.onPilotCard('start')}>Start Pilot</button>
+                <p className="ph-fine">{t('Pilot sends the words on your screen to the AI you chose. It asks before it sends, buys or deletes, never types passwords, and stays out of banking apps. Stop it with STOP.')}</p>
+                <button className="ph-start" onClick={() => p.onPilotCard('start')}>{t('Start Pilot')}</button>
               </>
             )}
           </section>

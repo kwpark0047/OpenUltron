@@ -14,6 +14,7 @@ import { XRayFooter } from './XRayFooter';
 import { SpeakMessageButton } from './SpeakMessageButton';
 import type { ChatMessage } from '../../types';
 import { stripThinkTags } from '../../lib/message-text';
+import { t } from '../../lib/i18n';
 
 interface Props {
   message: ChatMessage;
@@ -102,7 +103,7 @@ function CopyMessageButton({ content }: { content: string }) {
       onClick={handleCopy}
       className="p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
       style={{ color: 'var(--color-text-tertiary)' }}
-      title="Copy message"
+      title={t('Copy message')}
     >
       {copied ? <Check size={14} /> : <Copy size={14} />}
     </button>

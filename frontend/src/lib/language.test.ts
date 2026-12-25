@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHindi, replyIn } from './language';
+import { isHindi, isKorean, isKoreanNewChat, isKoreanStop, KOREAN_WAKE, replyIn } from './language';
 
 describe('isHindi (which voice reads it)', () => {
   it.each(['आज मौसम अच्छा है', 'YouTube Music खोल दिया, sir', 'नमस्ते'])('Hindi: %s', (t) => expect(isHindi(t)).toBe(true));
@@ -16,6 +16,36 @@ describe('replyIn', () => {
   it('leaves a language chosen in Settings alone', () => {
     expect(replyIn('What is the weather?', 'hi-IN')).toBe('');
     expect(replyIn('What is the weather?', 'pt-BR')).toBe('');
+    expect(replyIn('What is the weather?', 'ko-KR')).toBe('');
   });
+  it('answers Korean in the language it was said in', () =>
+    expect(replyIn('오늘 날씨 어때?', 'en-IN')).toMatch(/language of the user/));
   it('says nothing about numbers alone', () => expect(replyIn('12', 'en-IN')).toBe(''));
+});
+
+describe('Korean', () => {
+  it.each(['오늘 날씨 어때?', '네', 'YouTube 열어 줘', 'ㅋㅋ'])('Korean: %s', (t) => expect(isKorean(t)).toBe(true));
+  it.each(['Good morning, sir', 'नमस्ते', '12:30', ''])('not Korean: %s', (t) => expect(isKorean(t)).toBe(false));
+
+  it.each(['멈춰', '그만', '그만해', '잠깐', '조용히 해', '울트론 멈춰', '그만해, 울트론'])('stops: %s', (t) =>
+    expect(isKoreanStop(t)).toBe(true),
+  );
+  it.each(['그만 보고 싶은 영화 틀어 줘', '잠깐 메일 좀 읽어 줘', '날씨 알려 줘'])('does not stop: %s', (t) =>
+    expect(isKoreanStop(t)).toBe(false),
+  );
+
+  it.each(['새 대화', '새 대화 시작해', '울트론, 새 채팅 시작해 줘', '이 대화 잊어버려'])('new chat: %s', (t) =>
+    expect(isKoreanNewChat(t)).toBe(true),
+  );
+  it.each(['새 대화 시작해서 날씨 알려 줘', '대화 내용 요약해 줘'])('not a new chat: %s', (t) =>
+    expect(isKoreanNewChat(t)).toBe(false),
+  );
+
+  it('hears the name said in Korean', () => {
+    const wake = new RegExp(KOREAN_WAKE);
+    expect(wake.test('울트론아 오늘 날씨 어때')).toBe(true);
+    expect(wake.test('울트런, 음악 꺼 줘')).toBe(true);
+    expect(wake.test('오늘 날씨 어때')).toBe(false);
+    expect('울트론아, 오늘 날씨 어때'.replace(new RegExp(`^.*?${KOREAN_WAKE}[,.!?]?\\s*`), '')).toBe('오늘 날씨 어때');
+  });
 });

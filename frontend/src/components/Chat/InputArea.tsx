@@ -20,6 +20,7 @@ import type {
   TokenUsage,
   ToolCallInfo,
 } from '../../types';
+import { t } from '../../lib/i18n';
 
 // While Deep Research is toggled on, poll connected sources for sync
 // progress so we can surface "Searching over N items — sync in progress"
@@ -579,7 +580,7 @@ export function InputArea() {
             title={deepResearch ? 'Deep Research: on' : 'Deep Research: off'}
           >
             <Search size={12} />
-            Deep Research
+            {t('Deep Research')}
           </button>
         </div>
         {deepResearch && corpusSync.syncing && corpusSync.itemsSynced > 0 && (
@@ -619,7 +620,7 @@ export function InputArea() {
             onClick={stopStreaming}
             className="p-2 rounded-xl transition-colors shrink-0 cursor-pointer"
             style={{ background: 'var(--color-error)', color: 'var(--color-on-accent)' }}
-            title="Stop generating"
+            title={t('Stop generating')}
           >
             <Square size={16} />
           </button>
@@ -648,8 +649,8 @@ export function InputArea() {
       </div>
       <div className="flex items-center justify-center mt-2 text-[11px]" style={{ color: 'var(--color-text-tertiary)' }}>
         <span>
-          <kbd className="font-mono">Enter</kbd> to send &middot;{' '}
-          <kbd className="font-mono">Shift+Enter</kbd> for new line
+          <kbd className="font-mono">{t('Enter')}</kbd> to send &middot;{' '}
+          <kbd className="font-mono">{t('Shift+Enter')}</kbd> {t('for new line')}
         </span>
       </div>
     </div>

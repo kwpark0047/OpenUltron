@@ -8,6 +8,7 @@ import type { Settings } from '../pages/UltronPage';
 import { OtherAi, PhoneLinkSettings } from './PhoneLink';
 import { GemmaStep, KeyStep, SETUP_CSS, useGemma } from './PhoneSetup';
 import { UpdateRow, type UpdateState } from './PhoneUpdate';
+import { setUiLang, t, uiLang, UI_LANGS, type UiLang } from '../lib/i18n';
 
 /**
  * Settings on the phone, laid out like Android's own: a short menu with the current value under
@@ -38,6 +39,7 @@ const LANGS: Record<Settings['lang'], string> = {
   'en-US': 'English (US)',
   'hi-IN': 'Hindi',
   'pt-BR': 'Português (Brasil)',
+  'ko-KR': '한국어',
 };
 type LookId = Settings['orb'] | 'humanoid';
 const LOOKS: [LookId, string, string][] = [
@@ -100,8 +102,8 @@ export function PhoneSettings(p: Props) {
     <aside ref={body} className="jv-drawer ps" role="dialog" aria-modal="true" aria-labelledby="ps-title">
       <style>{SETUP_CSS + CSS}</style>
       <header className="ps-head">
-        <button className="ph-ico" onClick={() => go(pageBefore(page))} aria-label={page === 'menu' ? 'Close settings' : 'Back'}><ArrowLeft size={24} /></button>
-        <h2 id="ps-title" ref={title} tabIndex={-1}>{TITLES[page]}</h2>
+        <button className="ph-ico" onClick={() => go(pageBefore(page))} aria-label={t(page === 'menu' ? 'Close settings' : 'Back')}><ArrowLeft size={24} /></button>
+        <h2 id="ps-title" ref={title} tabIndex={-1}>{t(TITLES[page])}</h2>
       </header>
       <div className="ps-page" key={page}>
         {page === 'menu' && (
@@ -111,13 +113,13 @@ export function PhoneSettings(p: Props) {
               <Row icon={Monitor} name="Your PC" now={link.standalone ? 'Not used' : p.linked ? 'Linked' : link.address && link.key ? 'Not answering' : 'Not linked yet'} onClick={() => go('pc')} />
             </Card>
             <Card>
-              <Row icon={AudioLines} name="Voice and language" now={`${voiceName}, ${LANGS[s.lang]}`} onClick={() => go('voice')} />
-              <Row icon={MessageSquareText} name="Conversation" now={`${s.replyStyle === 'short' ? 'Short' : 'Detailed'} replies${s.callMe ? `, calls you ${s.callMe}` : ''}`} onClick={() => go('talk')} />
-              <Row icon={Palette} name="Look and theme" now={`${LOOKS.find(([l]) => l === lookOf(s))?.[1]}, ${p.accents[s.accent].label}`} onClick={() => go('look')} />
+              <Row icon={AudioLines} name="Voice and language" now={`${t(voiceName)}, ${t(LANGS[s.lang])}`} onClick={() => go('voice')} />
+              <Row icon={MessageSquareText} name="Conversation" now={`${t(s.replyStyle === 'short' ? 'Short replies' : 'Detailed replies')}${s.callMe ? t(', calls you {name}', { name: s.callMe }) : ''}`} onClick={() => go('talk')} />
+              <Row icon={Palette} name="Look and theme" now={`${t(LOOKS.find(([l]) => l === lookOf(s))?.[1] ?? '')}, ${p.accents[s.accent].label}`} onClick={() => go('look')} />
             </Card>
             <Card>
-              <Row icon={Heart} name="Support Ultron" now={p.supporter ? `Thank you, ${p.supporter.who}` : 'Ultron is free. Help keep it going'} onClick={() => go('support')} />
-              <Row icon={CircleHelp} name="About and help" now={found ? `Version ${found} is ready for you` : `Version ${version}`} dot={!!found} onClick={() => go('about')} />
+              <Row icon={Heart} name="Support Ultron" now={p.supporter ? t('Thank you, {who}', { who: p.supporter.who }) : 'Ultron is free. Help keep it going'} onClick={() => go('support')} />
+              <Row icon={CircleHelp} name="About and help" now={found ? t('Version {v} is ready for you', { v: found }) : `${t('Version')} ${version}`} dot={!!found} onClick={() => go('about')} />
             </Card>
           </>
         )}
@@ -139,10 +141,10 @@ export function PhoneSettings(p: Props) {
             <PhoneLinkSettings link={link} linked={p.linked} onChange={p.onLink} onSave={p.onSave} onScan={p.onScan} onForget={p.onForget} />
             {p.linked && (
               <label>
-                Your PC answers with
+                {t('Your PC answers with')}
                 <select value={s.model} onChange={(e) => update({ model: e.target.value as Settings['model'] })}>
-                  <option value="ultron-free">Cloud first (fast, free)</option>
-                  <option value="qwen3.5:2b">Its own AI only (private, slower)</option>
+                  <option value="ultron-free">{t('Cloud first (fast, free)')}</option>
+                  <option value="qwen3.5:2b">{t('Its own AI only (private, slower)')}</option>
                 </select>
               </label>
             )}
@@ -152,18 +154,24 @@ export function PhoneSettings(p: Props) {
         {page === 'voice' && (
           <>
             <label>
-              Language you speak
+              {t('Language you speak')}
               <select value={s.lang} onChange={(e) => update({ lang: e.target.value as Settings['lang'] })}>
-                {(Object.keys(LANGS) as Settings['lang'][]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
+                {(Object.keys(LANGS) as Settings['lang'][]).map((l) => <option key={l} value={l}>{t(LANGS[l])}</option>)}
+              </select>
+            </label>
+            <label>
+              {t('Display language')}
+              <select value={uiLang()} onChange={(e) => setUiLang(e.target.value as UiLang)}>
+                {UI_LANGS.map(([l, name]) => <option key={l} value={l}>{name}</option>)}
               </select>
             </label>
             {p.linked && (
               <label>
-                Voice engine
+                {t('Voice engine')}
                 <select value={s.engine} onChange={(e) => update({ engine: e.target.value as Settings['engine'] })}>
-                  <option value="ultron">Ultron (deep, metallic)</option>
-                  <option value="browser">Phone voice (instant)</option>
-                  <option value="kokoro">Kokoro (your PC, about 3 s per sentence)</option>
+                  <option value="ultron">{t('Ultron (deep, metallic)')}</option>
+                  <option value="browser">{t('Phone voice (instant)')}</option>
+                  <option value="kokoro">{t('Kokoro (your PC, about 3 s per sentence)')}</option>
                 </select>
               </label>
             )}
@@ -171,22 +179,22 @@ export function PhoneSettings(p: Props) {
               <Pick name="Voice" now={male ? 'bm_george' : 'bf_emma'} from={[['bm_george', 'Male'], ['bf_emma', 'Female']]} onPick={(v) => update({ kokoroVoice: v })} />
             ) : s.engine === 'browser' ? (
               <label>
-                Voice
+                {t('Voice')}
                 <select value={s.browserVoice} onChange={(e) => update({ browserVoice: e.target.value })}>
-                  <option value="">Auto (best British voice)</option>
+                  <option value="">{t('Auto (best British voice)')}</option>
                   {p.phoneVoices.filter((v) => /^en/i.test(v.lang)).map((v) => <option key={v.name} value={v.name}>{v.name} · {v.lang}</option>)}
                 </select>
               </label>
             ) : (
               <label>
-                Voice
+                {t('Voice')}
                 <select value={s.kokoroVoice} onChange={(e) => update({ kokoroVoice: e.target.value })}>
                   {p.pcVoices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select>
               </label>
             )}
             <label>
-              <span>Speaking speed <output>{s.rate.toFixed(2)}×</output></span>
+              <span>{t('Speaking speed')} <output>{s.rate.toFixed(2)}×</output></span>
               <input type="range" min="0.7" max="1.5" step="0.05" value={s.rate} onChange={(e) => update({ rate: Number(e.target.value) })} />
             </label>
             <Card>
@@ -199,13 +207,13 @@ export function PhoneSettings(p: Props) {
           <>
             <Pick name="Replies" now={s.replyStyle} from={[['short', 'Short'], ['detailed', 'Detailed']]} onPick={(v) => update({ replyStyle: v })} />
             <label>
-              Ultron calls you
-              <input value={s.callMe} onChange={(e) => update({ callMe: e.target.value })} placeholder="sir" />
+              {t('Ultron calls you')}
+              <input value={s.callMe} onChange={(e) => update({ callMe: e.target.value })} placeholder={t('sir')} />
             </label>
             <label>
-              Who made it, when someone asks
-              <input value={s.creator} onChange={(e) => update({ creator: e.target.value })} placeholder="Your name" />
-              <small>Stays on this phone.</small>
+              {t('Who made it, when someone asks')}
+              <input value={s.creator} onChange={(e) => update({ creator: e.target.value })} placeholder={t('Your name')} />
+              <small>{t('Stays on this phone.')}</small>
             </label>
             {p.adhd !== null && (
               <Card>
@@ -218,19 +226,19 @@ export function PhoneSettings(p: Props) {
         {page === 'look' && (
           <>
             <fieldset>
-              <legend>Your default look</legend>
+              <legend>{t('Your default look')}</legend>
               <Card>
                 {LOOKS.map(([l, name, about]) => (
                   <label key={l} className="ps-row">
-                    <span><b>{name}</b><small>{about}</small></span>
+                    <span><b>{t(name)}</b><small>{t(about)}</small></span>
                     <input type="radio" name="look" checked={lookOf(s) === l} onChange={() => p.onLook(l === 'humanoid' ? 'humanoid' : 'orb', l === 'humanoid' ? s.orb : l)} />
                   </label>
                 ))}
               </Card>
             </fieldset>
-            <p className="jv-hint">Ultron opens with this one. Say “humanoid mode” or “orb mode”, or tap the figure at the top, to change it for now.</p>
+            <p className="jv-hint">{t('Ultron opens with this one. Say “humanoid mode” or “orb mode”, or tap the figure at the top, to change it for now.')}</p>
             <fieldset>
-              <legend>Colour <output>{p.accents[s.accent].label}</output></legend>
+              <legend>{t('Colour')} <output>{p.accents[s.accent].label}</output></legend>
               <div className="jv-swatches">
                 {(Object.keys(p.accents) as Settings['accent'][]).map((k) => (
                   <button key={k} className={s.accent === k ? 'on' : ''} style={{ '--sw': p.accents[k].c } as CSSProperties} onClick={() => update({ accent: k })} aria-label={p.accents[k].label} aria-pressed={s.accent === k} />
@@ -257,9 +265,9 @@ export function PhoneSettings(p: Props) {
           <Card>
             {HELP.map(([name, text, say]) => (
               <div key={name} className="ps-text">
-                <b>{name}</b>
-                <p>{text}</p>
-                {say && <q>{say}</q>}
+                <b>{t(name)}</b>
+                <p>{t(text)}</p>
+                {say && <q>{t(say)}</q>}
               </div>
             ))}
           </Card>
@@ -268,7 +276,7 @@ export function PhoneSettings(p: Props) {
           <>
             {NOTES.map((n) => (
               <section key={n.version} aria-labelledby={`v${n.version}`}>
-                <h3 id={`v${n.version}`}>Version {n.version}{n.version === version && <small>You have this one</small>}</h3>
+                <h3 id={`v${n.version}`}>{t('Version')} {n.version}{n.version === version && <small>{t('You have this one')}</small>}</h3>
                 <Card><Changes notes={n} /></Card>
               </section>
             ))}
@@ -286,9 +294,9 @@ export function WhatsNew({ notes, onClose }: { notes: Notes; onClose: () => void
     <div className="ph-scrim up-over" onClick={onClose}>
       <style>{CSS}</style>
       <section className="ph-sheet ps-new" role="dialog" aria-modal="true" aria-labelledby="ps-new" onClick={(e) => e.stopPropagation()}>
-        <h2 id="ps-new">What’s new in {notes.version}</h2>
-        <div className="ps-scroll" tabIndex={0} role="group" aria-label="Changes"><Changes notes={notes} /></div>
-        <button className="ph-start" autoFocus onClick={onClose}>Got it</button>
+        <h2 id="ps-new">{t('What’s new in {version}', { version: notes.version })}</h2>
+        <div className="ps-scroll" tabIndex={0} role="group" aria-label={t('Changes')}><Changes notes={notes} /></div>
+        <button className="ph-start" autoFocus onClick={onClose}>{t('Got it')}</button>
       </section>
     </div>
   );
@@ -301,7 +309,7 @@ function Row({ icon: Icon, name, now, dot, out, onClick }: { icon?: LucideIcon; 
   return (
     <button className="ps-row" onClick={onClick}>
       {Icon && <Icon size={24} strokeWidth={1.75} aria-hidden />}
-      <span><b>{name}</b><small className={dot ? 'on' : ''}>{now}</small></span>
+      <span><b>{t(name)}</b><small className={dot ? 'on' : ''}>{t(now)}</small></span>
       {out ? <ExternalLink size={18} aria-hidden /> : <ChevronRight size={20} aria-hidden />}
     </button>
   );
@@ -310,7 +318,7 @@ function Row({ icon: Icon, name, now, dot, out, onClick }: { icon?: LucideIcon; 
 function Switch({ name, now, on, onFlip }: { name: string; now: string; on: boolean; onFlip: (on: boolean) => void }) {
   return (
     <label className="ps-row">
-      <span><b>{name}</b><small>{now}</small></span>
+      <span><b>{t(name)}</b><small>{t(now)}</small></span>
       <input type="checkbox" role="switch" checked={on} onChange={(e) => onFlip(e.target.checked)} />
     </label>
   );
@@ -320,9 +328,9 @@ function Switch({ name, now, on, onFlip }: { name: string; now: string; on: bool
 function Pick<T extends string>({ name, now, from, onPick }: { name: string; now: T; from: [T, string][]; onPick: (v: T) => void }) {
   return (
     <div className="ps-pick">
-      <span>{name}</span>
-      <div className="ph-tabs pl-mode" role="group" aria-label={name}>
-        {from.map(([v, label]) => <button key={v} aria-pressed={now === v} onClick={() => onPick(v)}>{label}</button>)}
+      <span>{t(name)}</span>
+      <div className="ph-tabs pl-mode" role="group" aria-label={t(name)}>
+        {from.map(([v, label]) => <button key={v} aria-pressed={now === v} onClick={() => onPick(v)}>{t(label)}</button>)}
       </div>
     </div>
   );
@@ -345,15 +353,15 @@ function Reset({ onReset }: { onReset: () => void }) {
   if (step !== 'ask')
     return (
       <>
-        <button className="jv-reset" onClick={() => setStep('ask')}>Reset settings</button>
-        {step && <p className="jv-hint" role="status">Done. Everything is back to how it came.</p>}
+        <button className="jv-reset" onClick={() => setStep('ask')}>{t('Reset settings')}</button>
+        {step && <p className="jv-hint" role="status">{t('Done. Everything is back to how it came.')}</p>}
       </>
     );
   return (
-    <div className="ps-ask" role="alertdialog" aria-label="Reset settings?">
-      <p>Voice, language, conversation, look and colour go back to how they came. Your AI keys, PC link and memory stay.</p>
-      <button className="jv-reset jv-go" onClick={() => (onReset(), setStep('done'))}>Yes, reset</button>
-      <button className="jv-reset" autoFocus onClick={() => setStep('')}>Cancel</button>
+    <div className="ps-ask" role="alertdialog" aria-label={t('Reset settings?')}>
+      <p>{t('Voice, language, conversation, look and colour go back to how they came. Your AI keys, PC link and memory stay.')}</p>
+      <button className="jv-reset jv-go" onClick={() => (onReset(), setStep('done'))}>{t('Yes, reset')}</button>
+      <button className="jv-reset" autoFocus onClick={() => setStep('')}>{t('Cancel')}</button>
     </div>
   );
 }
@@ -363,17 +371,17 @@ function Support({ supporter, onKey, onSupport }: { supporter: Props['supporter'
   const [bad, setBad] = useState(false);
   return (
     <>
-      <p className="jv-hint">Ultron is free and open source. A small tip pays for the time that goes into it.</p>
-      <button className="jv-reset jv-go" onClick={onSupport}>Support Ultron</button>
+      <p className="jv-hint">{t('Ultron is free and open source. A small tip pays for the time that goes into it.')}</p>
+      <button className="jv-reset jv-go" onClick={onSupport}>{t('Support Ultron')}</button>
       {supporter ? (
         <p className="jv-hint">Thank you, {supporter.who}. New features reach you first{supporter.exp < '2090' ? `, until ${supporter.exp}` : ''}.</p>
       ) : (
         <form onSubmit={(e) => (e.preventDefault(), void onKey(key).then((ok) => setBad(!ok)))}>
           <label>
-            Supporter key
-            <input value={key} onChange={(e) => (setKey(e.target.value), setBad(false))} placeholder="PRO1...." spellCheck={false} autoCapitalize="none" />
+            {t('Supporter key')}
+            <input value={key} onChange={(e) => (setKey(e.target.value), setBad(false))} placeholder={t('PRO1....')} spellCheck={false} autoCapitalize="none" />
           </label>
-          <button className="jv-reset" disabled={!key.trim()}>Add key</button>
+          <button className="jv-reset" disabled={!key.trim()}>{t('Add key')}</button>
           <p className="jv-hint" role="status">
             {bad ? 'That key is not valid, or it has run out.' : 'Supporters get new features about six weeks before everyone else. Everything else stays free.'}
           </p>

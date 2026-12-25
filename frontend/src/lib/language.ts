@@ -9,9 +9,25 @@ export function isHindi(text: string): boolean {
   return deva > 0 && deva >= words.length / 3;
 }
 
+/** Is there Korean in this text? One Hangul letter is enough: an English voice cannot read any of it. */
+export function isKorean(text: string): boolean {
+  return /[\uac00-\ud7a3\u3131-\u318e]/.test(text);
+}
+
+/** "울트론", the name said in Korean, with what Korean adds after it when calling someone (아, 야, 님). */
+export const KOREAN_WAKE = '(?:울트론|울트런|울뜨론|얼트론)(?:아|야|님)?';
+
+/** Korean stop words: saying just one of these while Ultron talks stops it, with no reply. */
+const KOREAN_STOP = new RegExp(`^\\s*(${KOREAN_WAKE}[\\s,]*)?(멈춰|그만|잠깐|조용히?|스톱)(\\s*(해|해요|해줘|해 줘|하세요))?[\\s.!,]*(${KOREAN_WAKE})?[\\s.!]*$`);
+export const isKoreanStop = (said: string) => KOREAN_STOP.test(said);
+
+/** "새 대화 시작해", "대화 잊어버려": a fresh conversation, said in Korean. */
+const KOREAN_NEW_CHAT = new RegExp(`^\\s*(${KOREAN_WAKE}[\\s,]*)?(새\\s*(대화|채팅)(\\s*시작)?|(이|지금)?\\s*대화\\s*(잊어|지워))\\S*(\\s*(줘|요|주세요))?[\\s.!]*$`);
+export const isKoreanNewChat = (said: string) => KOREAN_NEW_CHAT.test(said);
+
 /** Added to the rules for one answer: the language of what was just said, so earlier talk in another one doesn't decide. */
 export function replyIn(said: string, lang: string): string {
-  if (!/^en/.test(lang)) return ''; // Hindi and Portuguese are chosen in Settings
+  if (!/^en/.test(lang)) return ''; // Hindi, Portuguese and Korean are chosen in Settings
   const words = said.match(/[\p{L}\p{M}]+/gu) ?? [];
   if (!words.length) return '';
   const hinglish = said.match(HINGLISH)?.length ?? 0;
