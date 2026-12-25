@@ -176,7 +176,7 @@ export function InputArea() {
     const content = input.trim();
     if (!content || streamState.isStreaming) return;
     if (!selectedModel) {
-      toast.error('Pick a model first (⌘K)');
+      toast.error(t('Pick a model first (⌘K)'));
       return;
     }
 
@@ -236,7 +236,7 @@ export function InputArea() {
     setStreamState({
       conversationId: convId,
       isStreaming: true,
-      phase: deepResearch ? 'Researching...' : 'Generating...',
+      phase: t(deepResearch ? 'Researching...' : 'Generating...'),
       elapsedMs: 0,
       activeToolCalls: [],
       content: '',
@@ -266,7 +266,7 @@ export function InputArea() {
               status: 'pending',
             };
             researchTraces.push(trace);
-            setStreamState({ phase: `Searching: ${trace.query}` });
+            setStreamState({ phase: t('Searching: {q}', { q: trace.query }) });
             updateLastAssistant(
               convId,
               accumulatedContent,
@@ -383,9 +383,9 @@ export function InputArea() {
         const eventName = sseEvent.event;
 
         if (eventName === 'agent_turn_start') {
-          setStreamState({ phase: 'Agent thinking...' });
+          setStreamState({ phase: t('Agent thinking...') });
         } else if (eventName === 'inference_start') {
-          setStreamState({ phase: 'Generating...' });
+          setStreamState({ phase: t('Generating...') });
           useAppStore.getState().addLogEntry({
             timestamp: Date.now(), level: 'info', category: 'chat',
             message: `Generating with ${selectedModel}...`,
@@ -401,7 +401,7 @@ export function InputArea() {
             };
             toolCalls.push(tc);
             setStreamState({
-              phase: `Calling ${data.tool}...`,
+              phase: t('Calling {tool}...', { tool: data.tool }),
               activeToolCalls: [...toolCalls],
             });
             updateLastAssistant(convId, accumulatedContent, [...toolCalls]);
@@ -422,7 +422,7 @@ export function InputArea() {
               tc.result = data.result;
             }
             setStreamState({
-              phase: 'Generating...',
+              phase: t('Generating...'),
               activeToolCalls: [...toolCalls],
             });
             updateLastAssistant(convId, accumulatedContent, [...toolCalls]);
@@ -461,7 +461,7 @@ export function InputArea() {
       } else {
         const errMsg = err?.message || String(err);
         accumulatedContent =
-          accumulatedContent || `Error: ${errMsg}`;
+          accumulatedContent || t('Error: {why}', { why: errMsg });
         useAppStore.getState().addLogEntry({
           timestamp: Date.now(), level: 'error', category: 'chat',
           message: `Stream error: ${errMsg}`,
@@ -472,7 +472,7 @@ export function InputArea() {
       useAppStore.getState().setLiveEnergy(null);
     } finally {
       if (!accumulatedContent) {
-        accumulatedContent = 'No response was generated. Please try again.';
+        accumulatedContent = t('No response was generated. Please try again.');
       }
       const totalMs = Date.now() - startTime;
       const appState = useAppStore.getState();
@@ -577,7 +577,7 @@ export function InputArea() {
               border: `1px solid ${deepResearch ? 'var(--color-accent)' : 'var(--color-border)'}`,
               color: deepResearch ? 'var(--color-accent)' : 'var(--color-text-tertiary)',
             }}
-            title={deepResearch ? 'Deep Research: on' : 'Deep Research: off'}
+            title={t(deepResearch ? 'Deep Research: on' : 'Deep Research: off')}
           >
             <Search size={12} />
             {t('Deep Research')}
@@ -609,7 +609,7 @@ export function InputArea() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={selectedModel ? 'Message Ultron...' : 'Pick a model first (⌘K)...'}
+          placeholder={t(selectedModel ? 'Message Ultron...' : 'Pick a model first (⌘K)...')}
           rows={1}
           className="flex-1 bg-transparent outline-none resize-none text-sm leading-relaxed"
           style={{ color: 'var(--color-text)', maxHeight: '200px' }}
@@ -635,7 +635,7 @@ export function InputArea() {
             <button
               onClick={sendMessage}
               disabled={streamState.isStreaming || !input.trim() || modelLoading || !selectedModel}
-              title={selectedModel ? 'Send message' : 'Pick a model first (⌘K)'}
+              title={t(selectedModel ? 'Send message' : 'Pick a model first (⌘K)')}
               className="p-2 rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-30 disabled:cursor-default"
               style={{
                 background: input.trim() ? 'var(--color-accent)' : 'var(--color-bg-tertiary)',

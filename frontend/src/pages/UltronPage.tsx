@@ -1078,7 +1078,7 @@ export function UltronPage() {
         historyRef.current = [];
         replyRef.current = '';
         localStorage.setItem(FRESH_KEY, String(Date.now() / 1000));
-        say({ role: 'ultron', text: 'Fresh start.' });
+        say({ role: 'ultron', text: t('Fresh start.') });
         abortRef.current = null;
         return resume();
       }
@@ -1169,7 +1169,7 @@ export function UltronPage() {
       if (runId !== runIdRef.current) return;
       if (!isSynced() && !alone.length) {
         historyRef.current.pop();
-        say({ role: 'system', text: 'I need a brain first: link your PC, add a free AI key, or use Gemma on this phone.' });
+        say({ role: 'system', text: t('I need a brain first: link your PC, add a free AI key, or use Gemma on this phone.') });
         setSetup('start');
         abortRef.current = null;
         return resume();
@@ -1275,7 +1275,7 @@ export function UltronPage() {
           if (runId !== runIdRef.current) return;
           if (full) break; // never splice a reply from two models
           // Insert the notice above the (still empty) reply line that deltas fill.
-          const note: Line = { role: 'system', text: `Cloud unavailable, using local model (${(e as Error).message}).` };
+          const note: Line = { role: 'system', text: t('Cloud unavailable, using local model ({why}).', { why: (e as Error).message }) };
           setLog((l) => [...l.slice(0, -1), note, l[l.length - 1]]);
         }
       }
@@ -1479,7 +1479,7 @@ export function UltronPage() {
       await handleHeard(text || '');
     } catch (e) {
       orbBeat('errorAt');
-      say({ role: 'system', text: `Didn't catch that: ${(e as Error).message}` });
+      say({ role: 'system', text: t("Didn't catch that: {why}", { why: (e as Error).message }) });
       resume();
     }
   }, [go, handleHeard, orbBeat, resume, say, stopRecorder]);
@@ -1528,7 +1528,7 @@ export function UltronPage() {
       if (phaseRef.current === 'idle') resume();
     } catch (e) {
       orbBeat('errorAt');
-      say({ role: 'system', text: `Microphone unavailable: ${(e as Error).message}` });
+      say({ role: 'system', text: t('Microphone unavailable: {why}', { why: (e as Error).message }) });
     }
   }, [orbBeat, resume, say]);
 
@@ -2010,7 +2010,7 @@ export function UltronPage() {
         <aside className={`jv-panel jv-log ${folded.log ? 'jv-folded' : ''}`} aria-label={t('Transcript')}>
           <button className="jv-fold" onClick={() => fold('log')} aria-expanded={!folded.log}>
             <h2>{t('Transcript')}</h2>
-            {folded.log && <span className="jv-sum">{[...log].reverse().find((l) => l.role !== 'system' && l.text)?.text ?? 'No messages yet'}</span>}
+            {folded.log && <span className="jv-sum">{[...log].reverse().find((l) => l.role !== 'system' && l.text)?.text ?? t('No messages yet')}</span>}
             <ChevronDown className="jv-chev" size={16} aria-hidden />
           </button>
           <div className="jv-body" inert={folded.log}>
@@ -2018,7 +2018,7 @@ export function UltronPage() {
             {!log.some((l) => l.role !== 'system') && <p className="jv-hint">{t(transcriptStandbyHint(!!settings.autoListen, !!settings.wakeWord))}</p>}
             {log.map((l, i) => (l.role !== 'system' || isIgnoredNote(l.text)) && (
               <p key={i} className={`jv-line jv-${l.role}`}>
-                <b>{l.role === 'user' ? 'You' : l.role === 'ultron' ? 'Ultron' : 'System'}</b>
+                <b>{t(l.role === 'user' ? 'You' : l.role === 'ultron' ? 'Ultron' : 'System')}</b>
                 {l.text || <span className="jv-dots" aria-label={t('thinking')}>···</span>}
               </p>
             ))}
@@ -2030,7 +2030,7 @@ export function UltronPage() {
         </aside>
 
         <div className="jv-core-wrap">
-          <button className="jv-core" onClick={onCore} aria-label={phase === 'idle' ? 'Start listening' : phase === 'listening' ? 'Stop listening' : 'Interrupt'}>
+          <button className="jv-core" onClick={onCore} aria-label={t(phase === 'idle' ? 'Start listening' : phase === 'listening' ? 'Stop listening' : 'Interrupt')}>
             <svg viewBox="0 0 400 400" className="jv-rings" aria-hidden>
               <g className="r1"><circle cx="200" cy="200" r="192" strokeWidth="9" strokeDasharray="1.4 5.3" opacity=".55" /></g>
               <g className="r1"><circle cx="200" cy="200" r="192" strokeWidth="16" strokeDasharray="2.5 98" /></g>

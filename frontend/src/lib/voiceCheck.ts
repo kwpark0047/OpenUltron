@@ -10,6 +10,7 @@
  * A broken check fails open: it must never make Ultron deaf.
  */
 import { authHeaders } from './api';
+import { t } from './i18n';
 import { hub } from './phone';
 
 /** owner: answer it. short: rejected only because it was too short to judge. */
@@ -62,10 +63,14 @@ export async function isOwnerBlob(blob: Blob): Promise<Verdict> {
 /** What the window shows for an utterance it didn't act on. */
 export function ignoredNote(said: string, v: Verdict): string {
   return v.short
-    ? `Didn't act on “${said}”: too short to tell it's you. Say a bit more, like “yes, please, Ultron” or “no, cancel that”, or type it.`
-    : `Ignored “${said}” (not your voice).`;
+    ? t("Didn't act on “{said}”: too short to tell it's you. Say a bit more, like “yes, please, Ultron” or “no, cancel that”, or type it.", { said })
+    : t('Ignored “{said}” (not your voice).', { said });
 }
 
 /** Is this system line one of ignoredNote's? The transcript hides other system lines. */
 export const isIgnoredNote = (text: string): boolean =>
-  text.startsWith('Didn\'t act on “') || text.endsWith('(not your voice).');
+  text.startsWith('Didn\'t act on “') ||
+  text.endsWith('(not your voice).') ||
+  // the same two notes in Korean (lib/locales/ko.ts)
+  text.includes('”에는 따르지 않았어요.') ||
+  text.endsWith('(주인님 목소리가 아니에요).');

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { TokenUsage, MessageTelemetry } from '../../types';
+import { t } from '../../lib/i18n';
 
 interface Props {
   usage?: TokenUsage;
@@ -20,7 +21,7 @@ export function XRayFooter({ usage, telemetry, isResearch = false }: Props) {
   // produced the answer) and label the response with the mode instead.
   const parts: string[] = [];
   if (isResearch) {
-    parts.push('Deep Research');
+    parts.push(t('Deep Research'));
   } else {
     if (telemetry?.engine) parts.push(telemetry.engine);
     if (telemetry?.model_id) parts.push(telemetry.model_id);
@@ -28,14 +29,14 @@ export function XRayFooter({ usage, telemetry, isResearch = false }: Props) {
   if (telemetry?.complexity_tier) parts.push(telemetry.complexity_tier);
   if (telemetry?.total_ms) parts.push(formatMs(telemetry.total_ms));
   if (usage && (usage.prompt_tokens || usage.completion_tokens)) {
-    parts.push(`${usage.prompt_tokens} input tokens`);
-    parts.push(`${usage.completion_tokens} output tokens`);
+    parts.push(t('{n} input tokens', { n: usage.prompt_tokens }));
+    parts.push(t('{n} output tokens', { n: usage.completion_tokens }));
   }
 
   if (parts.length === 0 && !usage?.total_tokens) return null;
 
   // Fallback: just show total tokens if no telemetry
-  const summary = parts.length > 0 ? parts.join(' - ') : `${usage!.total_tokens} tokens`;
+  const summary = parts.length > 0 ? parts.join(' - ') : t('{n} tokens', { n: usage!.total_tokens });
 
   // Build expanded rows
   const rows: Array<{ label: string; value: string; color?: string }> = [];
@@ -114,7 +115,7 @@ export function XRayFooter({ usage, telemetry, isResearch = false }: Props) {
             {rows.map((row) => (
               <div key={row.label} className="contents">
                 <span className="text-[11px]" style={{ color: 'var(--color-text-tertiary)', fontFamily: 'monospace' }}>
-                  {row.label}
+                  {t(row.label)}
                 </span>
                 <span
                   className="text-[11px]"

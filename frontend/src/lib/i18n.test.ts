@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setUiLang, t, uiLang } from './i18n';
 import { ko } from './locales/ko';
+import { ignoredNote, isIgnoredNote } from './voiceCheck';
 
 describe('t (screen language)', () => {
   afterEach(() => setUiLang('en', false));
@@ -36,5 +37,15 @@ describe('t (screen language)', () => {
       const marks = (s: string) => `${(s.match(/\*\*/g) ?? []).length}/${(s.match(/\[\[/g) ?? []).length}`;
       expect(marks(kr), en).toBe(marks(en));
     }
+  });
+
+  it('still shows the "ignored" notes in the transcript when they are Korean', () => {
+    setUiLang('ko', false);
+    const short = ignoredNote('네', { owner: false, short: true });
+    const other = ignoredNote('보내줘', { owner: false, short: false });
+    expect(short).toContain('따르지 않았어요');
+    expect(isIgnoredNote(short)).toBe(true);
+    expect(isIgnoredNote(other)).toBe(true);
+    expect(isIgnoredNote('안녕하세요')).toBe(false);
   });
 });
