@@ -792,4 +792,16 @@ export const ko: Record<string, string> = {
     '최근 활동이에요. 이번 세션의 대화, 모델 전환, 도구 호출, 시스템 메시지를 보여 줘요.',
   'No log entries yet. Logs appear as you chat, switch models, and interact with the app.':
     '아직 로그가 없어요. 대화하거나 모델을 바꾸거나 앱을 쓰면 여기에 남아요.',
+  // Agents and Data Sources pages (headers)
+  'Loading agents...': '에이전트를 불러오는 중...',
+  'New Agent': '새 에이전트',
+  'Long-running autonomous agents that can monitor sources, run tasks on a schedule, and message you through connected channels.': '자료를 지켜보고, 정해진 시간에 일을 하고, 연결된 채널로 메시지를 보내는 오래 도는 자율 에이전트예요.',
+  'Agent manager is not enabled. Set this in your config:': '에이전트 관리자가 꺼져 있어요. 설정 파일에 이 값을 넣어 주세요:',
+  'No agents yet': '아직 에이전트가 없어요',
+  'Create your first agent to get started with autonomous task management.': '첫 에이전트를 만들어 자율 작업 관리를 시작해 보세요.',
+  'Launch your first agent': '첫 에이전트 만들기',
+  'Messaging Channels': '메시지 채널',
+  'Data Sources, Channels & Memory': '데이터 소스, 채널, 메모리',
+  'Connect personal data so the assistant can search across everything, and set up messaging channels to chat from your phone.': '개인 데이터를 연결하면 비서가 모두 검색할 수 있고, 메시지 채널을 설정하면 휴대폰으로 대화할 수 있어요.',
+  'Setting up your assistant...': '비서를 준비하는 중...',
 };
