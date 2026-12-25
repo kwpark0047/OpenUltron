@@ -724,4 +724,9 @@ export const ko: Record<string, string> = {
     '닫기·보내기·파일·전원 작업을 승인할 때만 주인님 목소리인지 확인해요. 아주 짧은 “네”는 다시 말해야 할 수 있어요. 내 목소리 녹음이 필요해요.',
   'Every sentence is checked against your voice first, which takes a moment, and other voices are ignored. Needs your voice recorded.':
     '모든 말을 먼저 주인님 목소리와 비교해요. 조금 느려지고, 다른 사람 목소리는 무시해요. 내 목소리 녹음이 필요해요.',
+  // Korean speech model (large-v3-turbo)
+  'Getting the Korean speech model ready: {pct}% (about 1.6 GB, first time only). Until then a smaller model listens.':
+    '한국어 음성 인식 모델을 준비하는 중이에요: {pct}% (약 1.6GB, 처음 한 번만). 그동안은 작은 모델이 들어요.',
+  'The Korean speech model couldn’t be downloaded, so a smaller model listens. Check the internet and restart Ultron.':
+    '한국어 음성 인식 모델을 받지 못해서 작은 모델이 듣고 있어요. 인터넷을 확인하고 Ultron을 다시 시작해 주세요.',
 };

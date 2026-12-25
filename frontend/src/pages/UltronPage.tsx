@@ -94,6 +94,7 @@ export type Settings = {
   autoListen: boolean; // start listening automatically without pressing Space
   wakeWord: boolean;
   koWake?: KoWake; // the Korean wake word: 지니야 (default, easy to say) or 울트론
+  koWhisper?: boolean; // Korean was switched to local Whisper (large-v3-turbo) once
   sensitivity: number; // 1 (noisy room) .. 5 (quiet room)
   pauseMs: number; // silence that ends your sentence
   bargeIn: boolean; // talking while Ultron speaks interrupts it
@@ -690,6 +691,35 @@ export function UltronPage() {
       }
       return next;
     });
+
+  // Korean is read by the PC's large Whisper model (large-v3-turbo): far better at
+  // Korean than the browser's recognizer on this window. Switched once, so a later
+  // pick in Settings stays.
+  useEffect(() => {
+    if (/^ko/.test(settings.lang) && !settings.koWhisper && !onPhone()) update({ ears: 'whisper', koWhisper: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.lang]);
+  // Its first download (about 1.6 GB) shows as a progress line; null when nothing to say.
+  const [koModel, setKoModel] = useState<{ state: string; downloaded?: number; total?: number; error?: string } | null>(null);
+  useEffect(() => {
+    if (!/^ko/.test(settings.lang) || settings.ears !== 'whisper' || onPhone()) return setKoModel(null);
+    let alive = true;
+    let timer: number | undefined;
+    const poll = (path: string, method = 'GET') =>
+      fetch(hub() + path, { method, headers: authHeaders() })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+        .then((d) => {
+          if (!alive) return;
+          setKoModel(d);
+          if (d?.state === 'downloading') timer = window.setTimeout(() => void poll('/v1/speech/korean'), 2000);
+        });
+    void poll('/v1/speech/korean/prepare', 'POST');
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [settings.lang, settings.ears]);
 
   // Ultron's look (orb or humanoid) is saved on the server, so a voice command, this panel and the
   // Settings page agree. It is kept apart from the orb settings: switching must not restart the mic loop.
@@ -2044,6 +2074,18 @@ export function UltronPage() {
         </div>
       </header>
 
+      {koModel?.state === 'downloading' && (
+        <div className="jv-dead jv-ko-model" role="status">
+          {t('Getting the Korean speech model ready: {pct}% (about 1.6 GB, first time only). Until then a smaller model listens.', {
+            pct: Math.min(99, Math.round(((koModel.downloaded ?? 0) / (koModel.total || 1)) * 100)),
+          })}
+        </div>
+      )}
+      {koModel?.state === 'error' && (
+        <div className="jv-dead jv-ko-model" role="status">
+          {t('The Korean speech model couldn’t be downloaded, so a smaller model listens. Check the internet and restart Ultron.')}
+        </div>
+      )}
       {isDown(dead) && (
         <div className="jv-dead" role="alert">
           <b>{t(BANNER.title)}</b> {t(BANNER.hint)} <code>{t(BANNER.command)}</code>
