@@ -2560,6 +2560,8 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
         except Exception as exc:
             logger.warning("Ultron stream failed: %s", exc)
             detail = _explain_brain_error(exc)
+            if req.reply_language == "ko-KR":  # spoken: say it in the language picked
+                detail = {**detail, "message": korean_brain_message(detail["message"])}
             if req.events:
                 yield event_frame({"type": "error", "detail": detail})
             yield f" {detail['message']}"
@@ -2599,6 +2601,63 @@ def _error_status(exc: BaseException) -> int:
             return cur.response.status_code
         cur = cur.__cause__ or cur.__context__
     return 0
+
+
+# The brain's failure sentences in Korean, for a HUD set to Korean. Each pattern is one
+# of the English sentences above; anything else stays English.
+_KOREAN_BRAIN_MESSAGES: list[tuple[re.Pattern[str], str]] = [
+    (
+        re.compile(r"My AI key is missing for (.+?)\. Add your provider's key to "),
+        "{0}용 AI 키가 없어요. cloud-keys.env에 AI 제공업체 키를 넣고 저를 다시 시작해 주세요.",
+    ),
+    (
+        re.compile(r"My AI provider (?:(.+?) )?didn't accept the key\."),
+        "AI 제공업체{0}가 키를 받아 주지 않았어요. cloud-keys.env의 키를 확인하고 "
+        "저를 다시 시작해 주세요.",
+    ),
+    (
+        re.compile(r"I've reached my AI provider's usage limit"),
+        "AI 제공업체의 사용 한도에 걸렸어요. 몇 분 뒤에 다시 해 주세요.",
+    ),
+    (
+        re.compile(r"My AI provider doesn't have the model I'm set to use \((.+?)\)"),
+        "AI 제공업체에 제가 쓰도록 설정된 모델({0})이 없어요. cloud-keys.env의 "
+        "ULTRON_BRAIN_MODEL과 ULTRON_API_BASE를 확인해 주세요.",
+    ),
+    (
+        re.compile(r"My AI provider (?:(.+?) )?is overloaded right now"),
+        "AI 제공업체{0}가 지금 바빠요. 잠시 뒤에 다시 해 주세요.",
+    ),
+    (
+        re.compile(r"The model URL in my settings is not a valid address"),
+        "설정에 있는 모델 주소가 올바른 주소가 아니에요(http:// 또는 https://가 빠졌을 수 있어요).",
+    ),
+    (
+        re.compile(r"I can't reach my AI brain \((.+?)\)"),
+        "지금 AI 두뇌({0})에 연결할 수 없어요. 네트워크를 확인하거나 Ollama를 켜서 "
+        "오프라인 모델을 써 주세요.",
+    ),
+    (
+        re.compile(r"Sorry, something went wrong there\."),
+        "죄송해요, 문제가 생겼어요. 자세한 내용은 오류 보고와 desktop-services.log에 있어요.",
+    ),
+]
+
+
+def korean_brain_message(message: str) -> str:
+    """One of the brain's failure sentences, in Korean; any other text as it is."""
+    for pattern, korean in _KOREAN_BRAIN_MESSAGES:
+        m = pattern.search(message)
+        if m:
+            who = next((g for g in m.groups() if g), "")
+            if (
+                "{0}" in korean
+                and korean.index("{0}") > 0
+                and korean[korean.index("{0}") - 1] != "("
+            ):
+                who = f"({who})" if who else ""  # "AI 제공업체(nvidia)가"
+            return korean.replace("{0}", who)
+    return message
 
 
 def _explain_brain_error(exc: Exception) -> dict[str, Any]:

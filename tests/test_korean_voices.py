@@ -99,3 +99,60 @@ def test_the_hud_language_reaches_the_model_last(monkeypatch):
     assert "안녕하세요" in res.text
     last_system = [m for m in seen[0] if m.get("role") == "system"][-1]
     assert "Korean" in last_system["content"]
+
+
+@pytest.mark.parametrize(
+    "english, korean",
+    [
+        (
+            "My AI provider nvidia didn't accept the key. Check it in cloud-keys.env "
+            "and restart me.",
+            "AI 제공업체(nvidia)가 키를 받아 주지 않았어요.",
+        ),
+        (
+            "My AI provider didn't accept the key. Check it in cloud-keys.env and "
+            "restart me.",
+            "AI 제공업체가 키를 받아 주지 않았어요.",
+        ),
+        (
+            "My AI key is missing for nvidia. Add your provider's key to "
+            "cloud-keys.env and restart me.",
+            "nvidia용 AI 키가 없어요.",
+        ),
+        (
+            "I can't reach my AI brain (omniroute). Check the network.",
+            "AI 두뇌(omniroute)",
+        ),
+        ("Sorry, something went wrong there. The details are in", "죄송해요"),
+    ],
+)
+def test_brain_failures_are_said_in_korean(english, korean):
+    assert korean in ultron_brain.korean_brain_message(english)
+
+
+def test_other_text_is_left_alone():
+    assert ultron_brain.korean_brain_message("Hello.") == "Hello."
+
+
+def test_a_korean_hud_hears_the_failure_in_korean(monkeypatch):
+    import httpx
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    def refused(*_a, **_k):
+        request = httpx.Request("POST", "https://integrate.api.nvidia.com/v1")
+        raise httpx.HTTPStatusError(
+            "401", request=request, response=httpx.Response(401, request=request)
+        )
+
+    monkeypatch.setattr(ultron_brain, "reply_events", refused)
+    app = FastAPI()
+    app.include_router(ultron_brain.ultron_router)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    body = {"messages": [{"role": "user", "content": "안녕"}]}
+    ko = client.post(
+        "/v1/ultron/reply/stream", json={**body, "reply_language": "ko-KR"}
+    )
+    assert "키를 받아 주지 않았어요" in ko.text
+    en = client.post("/v1/ultron/reply/stream", json=body)
+    assert "didn't accept the key" in en.text
