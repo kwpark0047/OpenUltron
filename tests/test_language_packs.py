@@ -28,7 +28,9 @@ def test_the_confirmation_pattern_is_the_old_one_plus_korean():
     )
     assert (
         ultron_brain._YES_AND.pattern
-        == r"^\s*(yes|yeah|yep|ok(ay)?|sure|go ahead|haan?|" + ko["yes_and"] + r")\b[\s,.!]*(.*)$"
+        == r"^\s*(yes|yeah|yep|ok(ay)?|sure|go ahead|haan?|"
+        + ko["yes_and"]
+        + r")\b[\s,.!]*(.*)$"
     )
 
 
@@ -47,7 +49,15 @@ def test_korean_yes_phrases_approve(said):
 
 
 @pytest.mark.parametrize(
-    "said", ["ok what will that do", "open notepad", "nahi", "아니요", "네 그런데 취소", "메모장 열어"]
+    "said",
+    [
+        "ok what will that do",
+        "open notepad",
+        "nahi",
+        "아니요",
+        "네 그런데 취소",
+        "메모장 열어",
+    ],
 )
 def test_other_phrases_do_not_approve(said):
     assert not ultron_brain._YES.match(said)
@@ -101,7 +111,9 @@ def test_korean_text_gets_the_korean_voice():
     assert ultron_voice.is_korean("안녕하세요, 주인님")
     assert not ultron_voice.is_korean("Open my email.")
     assert ultron_voice.voice_for("안녕하세요") == "ko-KR-InJoonNeural"
-    assert ultron_voice.voice_for("안녕하세요", "ko-KR-SunHiNeural") == "ko-KR-SunHiNeural"
+    assert (
+        ultron_voice.voice_for("안녕하세요", "ko-KR-SunHiNeural") == "ko-KR-SunHiNeural"
+    )
     assert ultron_voice.voice_for("Hello, sir.") == ultron_voice.VOICE
     assert ultron_voice.voice_for("नमस्ते सर") == ultron_voice.HINDI_VOICE
 
@@ -122,3 +134,10 @@ def test_the_hindi_voice_and_detection_come_from_the_pack():
 )
 def test_the_tools_check_the_words_from_the_packs(tool, args, refusal):
     assert assistant_tools.run(tool, args, said="open my mail") == refusal
+
+
+def test_korean_phrases_add_no_capturing_groups():
+    # _YES_AND reads its own groups by number, so a pack's "(요)?" would shift them.
+    ko = languages.get("ko")
+    for kind in ("yes", "yes_and", "no", "remember", "forget", "remind"):
+        assert re.compile(ko[kind]).groups == 0, kind
