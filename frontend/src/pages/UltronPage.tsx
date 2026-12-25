@@ -12,7 +12,7 @@ import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, isOwnerBlob, t
 import { monthStats } from '../lib/supportStats';
 import { messageTime, stampLines } from '../lib/msgTime';
 import { afterFuzzyWake } from '../lib/koreanWake';
-import { LiveSession, liveStatus, type LiveEnd, type LiveStatus } from '../lib/geminiLive';
+import { LiveSession, liveStatus, liveWhy, type LiveEnd, type LiveStatus } from '../lib/geminiLive';
 import { shouldAutoStartMic, transcriptStandbyHint } from '../lib/handsFree';
 import { useSupporter } from '../lib/early';
 import { checkKey, saveKey } from '../lib/license';
@@ -1419,6 +1419,7 @@ export function UltronPage() {
   const liveInfoRef = useRef<LiveStatus | null>(null); // read from callbacks made earlier
   liveInfoRef.current = liveInfo;
   const [liveOn, setLiveOn] = useState(false);
+  const [liveCheck, setLiveCheck] = useState(''); // Settings: the last connection check
   useEffect(() => {
     if (!onPhone()) void liveStatus().then(setLiveInfo);
   }, []);
@@ -1520,7 +1521,7 @@ export function UltronPage() {
           reason === 'quota' || reason === 'time'
             ? t('Today’s free Gemini Live time is used up, so I’m listening with the browser’s speech recognition again.')
             : reason === 'error'
-              ? t('Gemini Live couldn’t connect ({why}), so I’m listening with the browser’s speech recognition.', { why: detail ?? '' })
+              ? t('Gemini Live couldn’t connect ({why}), so I’m listening with the browser’s speech recognition.', { why: t(liveWhy(detail)) })
               : '';
         if (reason === 'quota' || reason === 'no_key' || reason === 'error') liveOffRef.current = reason;
         if (note) setLog((l) => [...l, { role: 'system', text: note, meta: 'note' }]); // shown in the transcript
@@ -2708,6 +2709,23 @@ export function UltronPage() {
                   engine: liveOn ? 'Gemini Live' : settings.ears === 'browser' ? t('the browser’s speech recognition') : t('local Whisper'),
                 })}
               </p>
+              <button
+                className="jv-reset"
+                onClick={() => {
+                  setLiveCheck(t('Checking…'));
+                  void fetch(hub() + '/v1/ultron/live/check', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: '{}' })
+                    .then((r) => (r.ok ? r.json() : { ok: false, code: 'network' }))
+                    .then((d) => {
+                      setLiveCheck(d.ok ? t('Gemini Live can connect.') : t('Gemini Live can’t connect: {why}.', { why: t(liveWhy(d.code)) }));
+                      if (d.ok) liveOffRef.current = ''; // try it again on the next question
+                      void liveStatus().then(setLiveInfo);
+                    })
+                    .catch(() => setLiveCheck(t('Gemini Live can’t connect: {why}.', { why: t(liveWhy('network')) })));
+                }}
+              >
+                {t('Check the connection')}
+              </button>
+              {liveCheck && <p className="jv-hint">{liveCheck}</p>}
               {liveInfo?.available ? (
                 <>
                   <label className="jv-check">

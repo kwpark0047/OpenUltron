@@ -116,7 +116,7 @@ export class LiveSession {
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
         const code = d?.detail?.code;
-        this.finish(code === 'no_key' ? 'no_key' : code === 'quota' ? 'quota' : 'error', d?.detail?.message ?? `HTTP ${r.status}`, false);
+        this.finish(code === 'no_key' ? 'no_key' : code === 'quota' ? 'quota' : 'error', code ?? `HTTP ${r.status}`, false);
         return false;
       }
       grant = await r.json();
@@ -128,7 +128,7 @@ export class LiveSession {
     try {
       this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
-      this.finish('error', `mic: ${(e as Error).message}`);
+      this.finish('error', 'mic');
       return false;
     }
     const ws = new WebSocket(`${grant.ws_url}?access_token=${encodeURIComponent(grant.token)}`);
@@ -299,4 +299,21 @@ export class LiveSession {
       }).catch(() => undefined);
     this.cb.onEnd(reason, detail);
   }
+}
+
+/**
+ * Why Gemini Live didn't connect, as an English sentence for t(): from the PC's code
+ * (no_key, auth, model, google_quota, google_busy, network), a WebSocket close
+ * ("closed 1008 ...") or the mic.
+ */
+export function liveWhy(detail = ''): string {
+  const closed = /^closed (\d+)/.exec(detail)?.[1];
+  if (detail === 'no_key') return 'there is no GEMINI_API_KEY in cloud-keys.env';
+  if (detail === 'auth' || closed === '1008') return 'Google didn’t accept the Gemini key; check GEMINI_API_KEY';
+  if (detail === 'model' || closed === '1007') return 'Google didn’t accept the model or its settings (ULTRON_LIVE_MODEL)';
+  if (detail === 'google_quota') return 'the Gemini key’s free limit at Google is used up for now';
+  if (detail === 'google_busy' || closed === '1011') return 'Google is busy right now';
+  if (detail === 'mic') return 'the microphone couldn’t be opened';
+  if (detail === 'network' || closed) return 'Google didn’t answer; check the internet';
+  return detail || 'an unknown error';
 }

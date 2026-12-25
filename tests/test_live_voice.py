@@ -72,7 +72,7 @@ def test_google_refusing_the_key_is_a_fallback_not_a_crash(monkeypatch):
     monkeypatch.setattr(lv.httpx, "post", lambda *a, **k: _Resp({}, 403))
     with pytest.raises(lv.LiveUnavailable) as e:
         lv.start(None)
-    assert e.value.code == "token" and "403" in e.value.message
+    assert e.value.code == "auth" and "403" in e.value.message
 
 
 def test_ending_counts_no_more_than_ran(monkeypatch):
@@ -94,3 +94,35 @@ def test_token_request_times():
     req = lv.token_request({"model": "m"}, now)
     assert req["newSessionExpireTime"] == "2026-12-25T09:01:00Z"
     assert req["expireTime"] == "2026-12-25T09:15:00Z"
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (403, "auth"),
+        (401, "auth"),
+        (400, "model"),
+        (429, "google_quota"),
+        (503, "google_busy"),
+    ],
+)
+def test_check_says_what_went_wrong(monkeypatch, status, code):
+    monkeypatch.setattr(lv.httpx, "post", lambda *a, **k: _Resp({}, status))
+    assert lv.check() == {"ok": False, "code": code, "status": status}
+
+
+def test_check_counts_no_time(monkeypatch):
+    monkeypatch.setattr(lv.httpx, "post", lambda *a, **k: _Resp({"name": "t"}))
+    assert lv.check()["ok"] is True
+    assert lv.used_today() == 0 and not lv._OPEN
+
+
+def test_check_without_a_key_or_network(monkeypatch):
+    def boom(*a, **k):
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(lv.httpx, "post", boom)
+    assert lv.check() == {"ok": False, "code": "network"}
+    monkeypatch.delenv("GEMINI_API_KEY")
+    monkeypatch.setattr("ultron.server.cloud_router._load_keys", lambda: {})
+    assert lv.check() == {"ok": False, "code": "no_key"}

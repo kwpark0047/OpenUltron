@@ -3279,6 +3279,15 @@ def ultron_live_session(request: Request, body: dict[str, Any]) -> dict[str, Any
         ) from None
 
 
+@ultron_router.post("/v1/ultron/live/check")
+def ultron_live_check(request: Request) -> dict[str, Any]:
+    """Can Gemini Live connect? Asks Google for a key; counts no time."""
+    _check(request, json_body=True)
+    from ultron.server import live_voice
+
+    return live_voice.check()
+
+
 @ultron_router.post("/v1/ultron/live/end")
 def ultron_live_end(request: Request, body: dict[str, Any]) -> dict[str, Any]:
     _check(request, json_body=True)

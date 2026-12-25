@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLive } from './geminiLive';
+import { liveWhy, parseLive } from './geminiLive';
 
 describe('parseLive', () => {
   it('reads setup, transcripts, audio, turn ends and tool calls', () => {
@@ -17,5 +17,15 @@ describe('parseLive', () => {
   it('ignores what it cannot read', () => {
     expect(parseLive('not json')).toEqual([]);
     expect(parseLive('{"usageMetadata":{}}')).toEqual([]);
+  });
+});
+
+describe('liveWhy', () => {
+  it('names the likely cause', () => {
+    expect(liveWhy('auth')).toContain('key');
+    expect(liveWhy('closed 1008 API key not valid')).toContain('key');
+    expect(liveWhy('closed 1007 model not found')).toContain('model');
+    expect(liveWhy('no_key')).toContain('GEMINI_API_KEY');
+    expect(liveWhy('mic')).toContain('microphone');
   });
 });

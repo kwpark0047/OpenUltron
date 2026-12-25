@@ -206,6 +206,38 @@ def token_request(
     }
 
 
+def _why(status: int) -> str:
+    """What a refused key request most likely means, as a code the window explains."""
+    if status in (401, 403):
+        return "auth"  # a wrong key, or one without the Gemini API
+    if status in (400, 404):
+        return "model"  # the model name or setup (ULTRON_LIVE_MODEL)
+    if status == 429:
+        return "google_quota"  # Google's own free-tier limit
+    if status >= 500:
+        return "google_busy"
+    return "network"  # no answer at all
+
+
+def check() -> dict[str, Any]:
+    """Settings' "check the connection": ask Google for a key (not a conversation, so
+    no time is counted) and say what went wrong, if anything."""
+    if not api_key():
+        return {"ok": False, "code": "no_key"}
+    try:
+        r = httpx.post(
+            TOKEN_URL,
+            headers={"x-goog-api-key": api_key(), "Content-Type": "application/json"},
+            json=token_request(setup("ko-KR")),
+            timeout=10,
+        )
+    except httpx.HTTPError:
+        return {"ok": False, "code": "network"}
+    if r.status_code >= 400:
+        return {"ok": False, "code": _why(r.status_code), "status": r.status_code}
+    return {"ok": True, "code": "ok", "model": MODEL}
+
+
 class LiveUnavailable(Exception):
     def __init__(self, code: str, message: str, status: int) -> None:
         super().__init__(message)
@@ -233,7 +265,7 @@ def start(language: str | None) -> dict[str, Any]:
     except (httpx.HTTPError, ValueError) as exc:
         code = getattr(getattr(exc, "response", None), "status_code", 0)
         raise LiveUnavailable(
-            "token", f"Google refused the key request ({code or 'no answer'})", 502
+            _why(code), f"Google refused the key request ({code or 'no answer'})", 502
         ) from None
     if not isinstance(token, str) or not token:
         raise LiveUnavailable("token", "Google sent no key", 502)

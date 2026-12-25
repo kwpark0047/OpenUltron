@@ -744,4 +744,17 @@ export const ko: Record<string, string> = {
     '오늘 Gemini Live 무료 시간을 다 써서 다시 브라우저 음성 인식으로 들을게요.',
   'Gemini Live couldn’t connect ({why}), so I’m listening with the browser’s speech recognition.':
     'Gemini Live에 연결하지 못해서({why}) 브라우저 음성 인식으로 들을게요.',
+  // Gemini Live: connection check and causes
+  'Check the connection': '연결 확인',
+  'Checking…': '확인하는 중…',
+  'Gemini Live can connect.': 'Gemini Live에 연결할 수 있어요.',
+  'Gemini Live can’t connect: {why}.': 'Gemini Live에 연결할 수 없어요: {why}.',
+  'there is no GEMINI_API_KEY in cloud-keys.env': 'cloud-keys.env에 GEMINI_API_KEY가 없어요',
+  'Google didn’t accept the Gemini key; check GEMINI_API_KEY': 'Google이 Gemini 키를 받지 않았어요. GEMINI_API_KEY를 확인해 주세요',
+  'Google didn’t accept the model or its settings (ULTRON_LIVE_MODEL)': 'Google이 모델이나 설정을 받지 않았어요(ULTRON_LIVE_MODEL)',
+  'the Gemini key’s free limit at Google is used up for now': 'Google의 이 키 무료 사용량을 지금은 다 썼어요',
+  'Google is busy right now': 'Google 서버가 지금 바빠요',
+  'the microphone couldn’t be opened': '마이크를 열 수 없었어요',
+  'Google didn’t answer; check the internet': 'Google이 응답하지 않았어요. 인터넷을 확인해 주세요',
+  'an unknown error': '알 수 없는 오류',
 };
