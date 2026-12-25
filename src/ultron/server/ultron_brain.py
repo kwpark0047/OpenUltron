@@ -50,7 +50,9 @@ CLOUD_MODEL = (
 # The brain that picks tools; another model here falls back to the combo when it fails.
 # ponytail: measured 2026-12-15 on replayed real requests: Nemotron Super only *said* it
 # was acting, MiniMax M3.1 acted right but took ~60 s a command. The combo stays.
-BRAIN_MODEL = os.environ.get("ULTRON_BRAIN_MODEL", CLOUD_MODEL)
+# An empty line in cloud-keys.env ("ULTRON_BRAIN_MODEL=") means "the default", not a
+# model called "": sent as is, the provider answers 404 (seen with NVIDIA).
+BRAIN_MODEL = (os.environ.get("ULTRON_BRAIN_MODEL") or "").strip() or CLOUD_MODEL
 # Any OpenAI-compatible provider instead of OmniRoute: ULTRON_PROVIDER=gemini and its
 # key in ~/.openjarvis/cloud-keys.env (ULTRON_BRAIN_MODEL picks another model).
 # ponytail: one provider at a time; failover across providers is OmniRoute's job (#50).
@@ -89,12 +91,14 @@ def _endpoint(model: str) -> tuple[str, dict[str, str], str]:
     from ultron.server.cloud_router import _load_keys
 
     base, key_name, default = PROVIDERS[name]
-    base = os.environ.get("ULTRON_API_BASE", base).rstrip("/")
+    base = ((os.environ.get("ULTRON_API_BASE") or "").strip() or base).rstrip("/")
     key = os.environ.get(key_name) or _load_keys().get(key_name, "")
+    model = (model or "").strip()
     if model in (
+        "",
         CLOUD_MODEL,
         "ultron-free",
-    ):  # OmniRoute's combo name means nothing to a provider
+    ):  # OmniRoute's combo name (or no model at all) means nothing to a provider
         model = default
     elif name == "nvidia" and model.startswith("nvidia/") and model.count("/") >= 2:
         model = model.removeprefix("nvidia/")
@@ -108,7 +112,7 @@ LOCAL_MODEL = os.environ.get("OMNIROUTE_LOCAL_FALLBACK", "qwen3.5:2b")
 _YES = re.compile(
     rf"^\s*({languages.phrases('yes')})\b[\s.!,]*"
     # Up to two polite words, so "yes, please, Ultron" is long enough for Voice ID.
-    r"((please|sir|ultron)[\s.!,]*){0,2}$",
+    r"((please|sir|ultron|울트론)[\s.!,]*){0,2}$",
     re.I,
 )
 _NO = re.compile(rf"^\s*({languages.phrases('no')})\b", re.I)
@@ -189,7 +193,7 @@ def _unverified_spoken_reply(
     runs = _YES.match(last) or (
         draft.get("kind") == "pc" and _restates(last, draft.get("say", ""))
     )
-    if not voice_id.active() or not runs:
+    if not voice_id.checks(risky=True) or not runs:
         return False
     ts, at = _OWNER_MATCH.pop(conv, (None, 0.0))  # one match vouches for one answer
     return ts != draft.get("ts") or time.time() - at > OWNER_FRESH_SECONDS
@@ -2057,8 +2061,38 @@ def reply_stream(conv: str, messages: list[dict[str, Any]]):
             yield item
 
 
-def reply_events(conv: str, messages: list[dict[str, Any]]):
+# The answer language the HUD picked (Settings > Language you speak), as words the
+# model follows. English needs no rule: it is what the rest of the prompt is in.
+_REPLY_LANGUAGES = {
+    "ko-KR": "Korean, written in Hangul, in polite speech (존댓말)",
+    "hi-IN": "simple spoken Hindi written in Devanagari",
+    "pt-BR": "Brazilian Portuguese",
+}
+
+
+def _language_rule(language: str | None) -> str:
+    """The closing rule on the answer's language: the HUD's choice, else ULTRON_REPLY_LANGUAGE.
+
+    It goes last, after the English tool notes, because small models answer in the
+    language of the last thing they read."""
+    words = (
+        _REPLY_LANGUAGES.get(language or "")
+        or os.environ.get("ULTRON_REPLY_LANGUAGE", "").strip()
+    )
+    if not words:
+        return ""
+    return (
+        f" Write your answer in {words}, whatever language the request, the tools or "
+        "the notes above are in. Keep names of apps, files and products as they are."
+    )
+
+
+def reply_events(
+    conv: str, messages: list[dict[str, Any]], language: str | None = None
+):
     """Like reply_stream, but also yields small status dicts for the HUD orb.
+
+    language: the answer language the HUD picked ("ko-KR"); see _language_rule.
 
     Text comes as str. Status comes as dicts:
     {"type": "effort", "level": "easy" | "normal" | "hard", "round": n} as the
@@ -2089,7 +2123,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
     if draft is not None:
         done = _approved(conv, draft, last)
         if done is not None:
-            yield done
+            yield in_korean(done) if language == "ko-KR" else done
             return
 
     quick = _instant(conv, last)
@@ -2186,7 +2220,8 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
                 if live and "page open in the user's" in live
                 else "desktop_elements first to see the screen"
             )
-            + "); never say it's done without a tool doing it.",
+            + "); never say it's done without a tool doing it."
+            + _language_rule(language),
         }
     )
     nudged = shown = checked = False
@@ -2355,7 +2390,10 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
         if conv in _DRAFTS:
             # Read the draft back from code, not the model: what the user
             # approves is exactly what would be sent (no paraphrased recipient).
-            yield (" " if shown else "") + _announce(_DRAFTS[conv])
+            said = _announce(_DRAFTS[conv])
+            yield (" " if shown else "") + (
+                in_korean(said) if language == "ko-KR" else said
+            )
             return
         if conv in _FINAL:
             yield (" " if shown else "") + _FINAL.pop(conv)
@@ -2388,6 +2426,8 @@ class _ReplyRequest(BaseModel):
     image: str | None = Field(None, max_length=3_000_000)
     # Heard rather than typed: answering a pending action then needs a voice match.
     spoken: bool = False
+    # Settings > Language you speak ("ko-KR"): the answer is written in it.
+    reply_language: str | None = Field(None, pattern=r"^[a-z]{2}-[A-Z]{2}$")
 
 
 # A status frame in the reply stream: ASCII record separator, one JSON line.
@@ -2513,7 +2553,9 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
                     yield event_frame({"type": "tool", "name": "look", "phase": "end"})
                 logger.info("Vision mode saw: %s", seen[:160])
                 messages = vision_mode.with_view(messages, seen)
-            for item in reply_events(req.conversation_id, messages):
+            # Only when picked, so callers that know just (conv, messages) still fit.
+            lang = {"language": req.reply_language} if req.reply_language else {}
+            for item in reply_events(req.conversation_id, messages, **lang):
                 if isinstance(item, str):
                     said += item
                     if re.search(r"[.!?।]\s*$", said):
@@ -2525,6 +2567,8 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
         except Exception as exc:
             logger.warning("Ultron stream failed: %s", exc)
             detail = _explain_brain_error(exc)
+            if req.reply_language == "ko-KR":  # spoken: say it in the language picked
+                detail = {**detail, "message": korean_brain_message(detail["message"])}
             if req.events:
                 yield event_frame({"type": "error", "detail": detail})
             yield f" {detail['message']}"
@@ -2564,6 +2608,157 @@ def _error_status(exc: BaseException) -> int:
             return cur.response.status_code
         cur = cur.__cause__ or cur.__context__
     return 0
+
+
+# The brain's failure sentences in Korean, for a HUD set to Korean. Each pattern is one
+# of the English sentences above; anything else stays English.
+_KOREAN_BRAIN_MESSAGES: list[tuple[re.Pattern[str], str]] = [
+    (
+        re.compile(r"My AI key is missing for (.+?)\. Add your provider's key to "),
+        "{0}용 AI 키가 없어요. cloud-keys.env에 AI 제공업체 키를 넣고 저를 다시 시작해 주세요.",
+    ),
+    (
+        re.compile(r"My AI provider (?:(.+?) )?didn't accept the key\."),
+        "AI 제공업체{0}가 키를 받아 주지 않았어요. cloud-keys.env의 키를 확인하고 "
+        "저를 다시 시작해 주세요.",
+    ),
+    (
+        re.compile(r"I've reached my AI provider's usage limit"),
+        "AI 제공업체의 사용 한도에 걸렸어요. 몇 분 뒤에 다시 해 주세요.",
+    ),
+    (
+        re.compile(r"My AI provider doesn't have the model I'm set to use \((.+?)\)"),
+        "AI 제공업체에 제가 쓰도록 설정된 모델({0})이 없어요. cloud-keys.env의 "
+        "ULTRON_BRAIN_MODEL과 ULTRON_API_BASE를 확인해 주세요.",
+    ),
+    (
+        re.compile(r"My AI provider (?:(.+?) )?is overloaded right now"),
+        "AI 제공업체{0}가 지금 바빠요. 잠시 뒤에 다시 해 주세요.",
+    ),
+    (
+        re.compile(r"The model URL in my settings is not a valid address"),
+        "설정에 있는 모델 주소가 올바른 주소가 아니에요(http:// 또는 https://가 빠졌을 수 있어요).",
+    ),
+    (
+        re.compile(r"I can't reach my AI brain \((.+?)\)"),
+        "지금 AI 두뇌({0})에 연결할 수 없어요. 네트워크를 확인하거나 Ollama를 켜서 "
+        "오프라인 모델을 써 주세요.",
+    ),
+    (
+        re.compile(r"Sorry, something went wrong there\."),
+        "죄송해요, 문제가 생겼어요. 자세한 내용은 오류 보고와 desktop-services.log에 있어요.",
+    ),
+]
+
+
+# The questions Ultron asks before a risky step, and its answers to yes or no, in
+# Korean for a HUD set to Korean. The action itself is held in English (what runs is
+# what was asked), only what is said changes.
+_ASK = "진행하려면 '네', 그만두려면 '취소'라고 말해 주세요."
+_KOREAN_CONFIRM: list[tuple[re.Pattern[str], str]] = [
+    (
+        re.compile(r"^I'd like to open (.+?) in the Ultron browser\. Say yes"),
+        "울트론 브라우저에서 {0}을(를) 열까요? 열려면 '네', 아니면 '취소'라고 말해 주세요.",
+    ),
+    (
+        re.compile(r"^I'd like to open (.+?)\. Say yes"),
+        "{0}을(를) 열까요? 열려면 '네', 아니면 '취소'라고 말해 주세요.",
+    ),
+    (
+        re.compile(r"^I'm about to close (.+?) \((\d+) process"),
+        "{0}을(를) 닫을까요? 저장하지 않은 작업은 사라질 수 있어요. " + _ASK,
+    ),
+    (
+        re.compile(
+            r"^I can delete (\d+) temp files older than a day, freeing about (\d+) MB"
+        ),
+        "하루 넘은 임시 파일 {0}개를 지워 약 {1}MB를 비울 수 있어요. " + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to (enable|disable) (.+?) starting with Windows"),
+        "Windows 시작 시 {1} 실행을 {0}할까요? " + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to (sleep|restart|shut down) the PC"),
+        "PC를 {0}할까요? 저장하지 않은 작업은 사라질 수 있어요. " + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to move (.+?) to (.+?)\. Say yes"),
+        "{0}을(를) {1}(으)로 옮길까요? " + _ASK,
+    ),
+    (
+        re.compile(r"^(.+?) is a program or script; opening it runs it"),
+        "{0}은(는) 프로그램이나 스크립트라서 열면 실행돼요. " + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to click “(.+?)” in (.+?)[.(]"),
+        "{1}에서 “{0}”을(를) 누를까요? 삭제, 전송, 구매, 설치 같은 일이 일어날 수 있어요. "
+        + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to drag “(.+?)”.*? onto “(.+?)”"),
+        "“{0}”을(를) “{1}” 위로 끌어다 놓을까요? 무언가 지워지거나 보내질 수 있어요. "
+        + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to press (\S+) in (.+?)\."),
+        "{1}에서 {0} 키를 누를까요? 무언가 닫히거나 보내질 수 있어요. " + _ASK,
+    ),
+    (
+        re.compile(
+            r"^Here's the draft to (.+?)\. Subject: (.*?)\. Message: ([\s\S]*?) Say send"
+        ),
+        "{0}에게 보낼 초안이에요. 제목: {1}. 내용: {2} 보내려면 '보내', 버리려면 "
+        "'취소'라고 말해 주세요.",
+    ),
+    (re.compile(r"^Okay, cancelled\.$"), "알겠어요, 취소했어요."),
+    (re.compile(r"^Okay, I've discarded that draft\.$"), "알겠어요, 초안을 버렸어요."),
+    (
+        re.compile(r"^Done\. Your email to (.+?) has been sent\.$"),
+        "다 됐어요. {0}에게 이메일을 보냈어요.",
+    ),
+    (re.compile(r"^That action is disabled\.$"), "그 작업은 꺼져 있어요."),
+]
+_KOREAN_WORDS = {
+    "enable": "켜기로",
+    "disable": "끄기로",
+    "sleep": "절전",
+    "restart": "다시 시작",
+    "shut down": "종료",
+    "you": "본인",
+}
+
+
+def in_korean(text: str) -> str:
+    """A confirmation question or its answer in Korean; other text as it is. A
+    question no pattern knows still ends in Korean, so the user knows what to say."""
+    for pattern, korean in _KOREAN_CONFIRM:
+        m = pattern.search(text)
+        if m:
+            out = korean
+            for i, g in enumerate(m.groups()):
+                out = out.replace("{" + str(i) + "}", _KOREAN_WORDS.get(g, g))
+            return out
+    tail = re.search(r"\s*Say yes to [^,]+, or cancel\.\s*$", text)
+    if tail:
+        return text[: tail.start()] + " " + _ASK
+    return text
+
+
+def korean_brain_message(message: str) -> str:
+    """One of the brain's failure sentences, in Korean; any other text as it is."""
+    for pattern, korean in _KOREAN_BRAIN_MESSAGES:
+        m = pattern.search(message)
+        if m:
+            who = next((g for g in m.groups() if g), "")
+            if (
+                "{0}" in korean
+                and korean.index("{0}") > 0
+                and korean[korean.index("{0}") - 1] != "("
+            ):
+                who = f"({who})" if who else ""  # "AI 제공업체(nvidia)가"
+            return korean.replace("{0}", who)
+    return message
 
 
 def _explain_brain_error(exc: Exception) -> dict[str, Any]:
@@ -2677,6 +2872,8 @@ def _ultron_version() -> str:
 
 class _SpeakRequest(BaseModel):
     text: str = Field(max_length=1500)
+    # One of the natural Korean voices (ultron_voice.KOREAN_PRESETS), for Korean text.
+    voice: str | None = Field(default=None, pattern=r"^ko-[mf][1-3]$")
 
 
 @ultron_router.post("/v1/ultron/speak")
@@ -2685,15 +2882,19 @@ def ultron_speak(req: _SpeakRequest, request: Request) -> Response:
     _check(request, json_body=True)
     from ultron import ultron_voice
 
+    name = ultron_voice.pick(req.text, preset=req.voice)[0]
     try:
-        audio, sr = ultron_voice.synth(req.text)
+        audio, sr = ultron_voice.synth(req.text, preset=req.voice)
     except Exception as exc:
-        logger.warning("Ultron voice failed: %s", type(exc).__name__)
-        raise HTTPException(status_code=503, detail="voice unavailable") from exc
+        logger.warning("Ultron voice %s failed: %s: %s", name, type(exc).__name__, exc)
+        raise HTTPException(
+            status_code=503, detail=f"voice unavailable ({name}: {type(exc).__name__})"
+        ) from exc
     return Response(
         ultron_voice.wav_bytes(audio, sr),
         media_type="audio/wav",
-        headers={"Cache-Control": "no-store"},
+        # Which Edge voice spoke, so Settings can say what you heard.
+        headers={"Cache-Control": "no-store", "X-Ultron-Voice": name},
     )
 
 
@@ -3040,6 +3241,88 @@ def ultron_voice(request: Request) -> dict[str, Any]:
     return {"enrolled": voice_id.PRINT.exists(), "lines": voice_id.LINES}
 
 
+@ultron_router.get("/v1/ultron/live")
+def ultron_live(request: Request) -> dict[str, Any]:
+    """Gemini Live: whether a key is set, and today's allowance."""
+    _check(request)
+    from ultron.server import live_voice
+
+    return live_voice.status()
+
+
+@ultron_router.post("/v1/ultron/live/settings")
+def ultron_live_settings(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    _check(request, json_body=True)
+    from ultron.server import live_voice
+
+    try:
+        live_voice.set_daily_minutes(int(body.get("daily_minutes", 0)))
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=400, detail="daily_minutes must be a number"
+        ) from None
+    return live_voice.status()
+
+
+@ultron_router.post("/v1/ultron/live/session")
+def ultron_live_session(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    """A one-use Gemini Live key for one conversation (see live_voice)."""
+    _check(request, json_body=True)
+    from ultron.server import live_voice
+
+    language = body.get("language")
+    try:
+        return live_voice.start(language if isinstance(language, str) else None)
+    except live_voice.LiveUnavailable as exc:
+        raise HTTPException(
+            status_code=exc.status, detail={"code": exc.code, "message": exc.message}
+        ) from None
+
+
+@ultron_router.post("/v1/ultron/live/check")
+def ultron_live_check(request: Request) -> dict[str, Any]:
+    """Can Gemini Live connect? Asks Google for a key; counts no time."""
+    _check(request, json_body=True)
+    from ultron.server import live_voice
+
+    return live_voice.check()
+
+
+@ultron_router.post("/v1/ultron/live/end")
+def ultron_live_end(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    _check(request, json_body=True)
+    from ultron.server import live_voice
+
+    try:
+        seconds = int(body.get("seconds", 0))
+    except (TypeError, ValueError):
+        seconds = 0
+    return live_voice.end(str(body.get("session_id", "")), seconds)
+
+
+@ultron_router.get("/v1/ultron/voice/security")
+def ultron_voice_security(request: Request) -> dict[str, Any]:
+    """The voice security level (off, risky, always) and whether a voice is learned."""
+    _check(request)
+    from ultron import voice_id
+
+    return {"level": voice_id.level(), "enrolled": voice_id.PRINT.exists()}
+
+
+@ultron_router.post("/v1/ultron/voice/security")
+def ultron_voice_security_set(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    _check(request, json_body=True)
+    from ultron import owner_lock, voice_id
+
+    if not owner_lock.allowed("voice_security"):  # lowering it must be the owner's call
+        raise HTTPException(status_code=403, detail="Owner lock is on")
+    try:
+        level = voice_id.set_level(str(body.get("level", "")))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    return {"level": level, "enrolled": voice_id.PRINT.exists()}
+
+
 @ultron_router.post("/v1/ultron/voice")
 async def ultron_voice_learn(request: Request) -> dict[str, Any]:
     """Learn the owner's voice from the recorded lines (multipart, one file each)."""
@@ -3083,7 +3366,8 @@ async def ultron_voice_check(
 
     from ultron import voice_id
 
-    if not voice_id.active():
+    # Voice security (Settings): off never checks, "risky" only the yes to a held action.
+    if not voice_id.checks(risky=_confirm_pending(conv)):
         return {"owner": True, "score": None}
     if not 8000 <= rate <= 96000:
         raise HTTPException(

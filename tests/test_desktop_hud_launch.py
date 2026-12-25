@@ -104,3 +104,21 @@ def test_open_hud_rechecks_window_before_launching_edge(
 
     assert focus_count == 2
     assert calls == []
+
+
+def test_open_hud_prefers_chrome_for_its_speech_recognition(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(ultron_desktop, "_hud_window", lambda: 0)
+    monkeypatch.setattr(ultron_desktop, "_focus_hud", lambda: False)
+    monkeypatch.setattr(ultron_desktop, "EDGE", Path("msedge.exe"))
+    monkeypatch.setattr(ultron_desktop, "CHROME", Path("chrome.exe"))
+    monkeypatch.setattr(ultron_desktop, "_is_hud", lambda p: p == 5173)
+    own_clock(monkeypatch, ultron_desktop, sleep=lambda _s: None)
+    monkeypatch.setattr(
+        ultron_desktop.subprocess, "Popen", lambda cmd, **_k: calls.append(list(cmd))
+    )
+    ultron_desktop.open_hud()
+    _join_hud_threads()
+    assert calls and calls[0][0] == "chrome.exe"

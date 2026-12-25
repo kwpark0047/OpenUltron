@@ -71,3 +71,38 @@ def test_paid_providers_that_refuse_a_temperature_never_get_one(monkeypatch):
         except b.httpx.ConnectError:
             pass
         assert sent["model"] and "temperature" not in sent
+
+
+def test_an_empty_model_means_the_provider_default(monkeypatch):
+    # "ULTRON_BRAIN_MODEL=" left empty in cloud-keys.env: NVIDIA answered 404 to "".
+    monkeypatch.setenv("ULTRON_PROVIDER", "nvidia")
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key")
+    assert b._endpoint("")[2] == b.PROVIDERS["nvidia"][2]
+    assert b._endpoint("  ")[2] == b.PROVIDERS["nvidia"][2]
+
+
+def test_an_empty_api_base_means_the_provider_url(monkeypatch):
+    monkeypatch.setenv("ULTRON_PROVIDER", "nvidia")
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key")
+    monkeypatch.setenv("ULTRON_API_BASE", "")
+    assert b._endpoint("m")[0] == f"{b.PROVIDERS['nvidia'][0]}/chat/completions"
+
+
+def test_an_empty_brain_model_line_falls_back_to_the_cloud_model():
+    import os
+    import subprocess
+    import sys
+
+    env = {**os.environ, "ULTRON_BRAIN_MODEL": " ", "ULTRON_CLOUD_MODEL": "combo-x"}
+    out = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from ultron.server import ultron_brain as b; print(b.BRAIN_MODEL)",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert out[-1] == "combo-x"

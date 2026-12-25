@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Check, Clipboard, ExternalLink, X } from 'lucide-react';
+import { t } from '../lib/i18n';
 import {
   buildIssueBody,
   buildIssueLink,
@@ -69,7 +70,7 @@ export function ErrorReportPanel({ report, onDismiss }: Props) {
           </p>
           {shown.cause && (
             <p className="mt-1" style={{ color: 'var(--color-text-secondary)' }}>
-              Cause: {shown.cause}
+              {t('Cause:')} {shown.cause}
             </p>
           )}
           {shown.steps && shown.steps.length > 0 && (
@@ -95,7 +96,7 @@ export function ErrorReportPanel({ report, onDismiss }: Props) {
               style={{ borderColor: 'var(--color-border)', color: 'var(--color-text)' }}
             >
               {copied ? <Check size={13} /> : <Clipboard size={13} />}
-              {copied ? 'Copied' : 'Copy details'}
+              {t(copied ? 'Copied' : 'Copy details')}
             </button>
             <a
               href={issue.url}
@@ -104,12 +105,11 @@ export function ErrorReportPanel({ report, onDismiss }: Props) {
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs"
               style={{ borderColor: 'var(--color-border)', color: 'var(--color-text)' }}
             >
-              <ExternalLink size={13} /> Report as GitHub issue
+              <ExternalLink size={13} /> {t('Report as GitHub issue')}
             </a>
             {issue.shortened && (
               <span className="text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
-                The issue gets the essentials (GitHub refuses very long links); “Copy details” has
-                everything.
+                {t('The issue gets the essentials (GitHub refuses very long links); “Copy details” has everything.')}
               </span>
             )}
             <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer" style={{ color: 'var(--color-text-secondary)' }}>
@@ -118,7 +118,7 @@ export function ErrorReportPanel({ report, onDismiss }: Props) {
                 checked={includeConsole}
                 onChange={(e) => setIncludeConsole(e.target.checked)}
               />
-              Include browser console errors ({consoleEntries.length})
+              {t('Include browser console errors ({n})', { n: consoleEntries.length })}
             </label>
           </div>
           {includeConsole && (
@@ -131,7 +131,7 @@ export function ErrorReportPanel({ report, onDismiss }: Props) {
           )}
         </div>
         {onDismiss && (
-          <button type="button" onClick={onDismiss} aria-label="Dismiss" className="shrink-0 cursor-pointer">
+          <button type="button" onClick={onDismiss} aria-label={t('Dismiss')} className="shrink-0 cursor-pointer">
             <X size={15} style={{ color: 'var(--color-text-secondary)' }} />
           </button>
         )}

@@ -21,7 +21,7 @@
 [![Android](https://img.shields.io/badge/Android-test%20version%201.0.6-3DDC84)](#on-your-phone-android)
 [![Price](https://img.shields.io/badge/price-%240-brightgreen)](#is-it-really-free)
 
-**[⚡ Get it](#get-it)** · [What you can say](#what-you-can-say) · [All features](#everything-it-does) · [PC + phone together](#pc-and-phone-together) · [vs. Skydive](#pilot-vs-openai-skydive) · [Privacy](#privacy)
+**[⚡ Get it](#get-it)** · [한국어](README.ko.md) · [What you can say](#what-you-can-say) · [All features](#everything-it-does) · [PC + phone together](#pc-and-phone-together) · [vs. Skydive](#pilot-vs-openai-skydive) · [Privacy](#privacy)
 
 </div>
 
@@ -89,7 +89,7 @@ You can use either one alone. If you have both, [link them](#pc-and-phone-togeth
 - **PC care.** System status, app usage, start-up apps, closing apps and clearing temporary files.
 - **Browser, files and clipboard.** It opens web pages, reads them, clicks and types in them, opens your files, and reads your clipboard when you ask.
 - **Telegram.** Send a text or a voice note from anywhere and get a voice reply.
-- **Languages.** English, Hindi and Brazilian Portuguese.
+- **Languages.** English, Hindi, Brazilian Portuguese and Korean ([한국어 안내](README.ko.md)).
 - **The looks.** A floating orb on your desktop and a full-screen HUD. Prefer a face? Say *"humanoid mode"*.
 
 <div align="center">

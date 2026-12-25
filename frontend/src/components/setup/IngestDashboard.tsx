@@ -3,6 +3,7 @@ import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { getSyncStatus } from '../../lib/connectors-api';
 import { SOURCE_CATALOG } from '../../types/connectors';
 import type { SyncStatus } from '../../types/connectors';
+import { t } from '../../lib/i18n';
 
 // ---------------------------------------------------------------------------
 // ProgressRow
@@ -170,7 +171,7 @@ export function IngestDashboard({
         </button>
         {!allDone && (
           <p className="text-center text-xs mt-2" style={{ color: 'var(--color-text-tertiary)' }}>
-            Sync will continue in the background
+            {t('Sync will continue in the background')}
           </p>
         )}
       </div>
