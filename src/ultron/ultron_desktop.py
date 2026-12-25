@@ -900,10 +900,28 @@ EDGE = next(
     ),
     None,
 )
+# Chrome first when it is installed: its speech recognition is Google's, the same one the
+# owner's phone assistant uses, and it reads Korean well. Edge's often fails with a
+# "network" error in this window. Both draw the same kind of app window.
+CHROME = next(
+    (
+        p
+        for p in (
+            Path(os.environ.get("ProgramFiles", ""))
+            / "Google/Chrome/Application/chrome.exe",
+            Path(os.environ.get("ProgramFiles(x86)", ""))
+            / "Google/Chrome/Application/chrome.exe",
+            Path(os.environ.get("LOCALAPPDATA", ""))
+            / "Google/Chrome/Application/chrome.exe",
+        )
+        if os.name == "nt" and p.is_file()
+    ),
+    None,
+)
 
 
 def _hud_window() -> int:
-    """The open HUD app window (Edge, titled just "Ultron"), or 0."""
+    """The open HUD app window (Chrome or Edge, titled just "Ultron"), or 0."""
     from ctypes import wintypes
 
     user32, found = ctypes.windll.user32, []
@@ -986,9 +1004,10 @@ def open_hud() -> None:
                 time.sleep(1)
             if _focus_hud():
                 return
-            if EDGE:  # fixed exe paths, arg lists, no shell (semgrep false positive)
+            app = CHROME or EDGE
+            if app:  # fixed exe paths, arg lists, no shell (semgrep false positive)
                 subprocess.Popen(
-                    [str(EDGE), f"--app={url}", "--window-size=1280,820"],  # nosemgrep
+                    [str(app), f"--app={url}", "--window-size=1280,820"],  # nosemgrep
                     creationflags=NOWIN,
                 )
             else:

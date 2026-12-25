@@ -3241,6 +3241,56 @@ def ultron_voice(request: Request) -> dict[str, Any]:
     return {"enrolled": voice_id.PRINT.exists(), "lines": voice_id.LINES}
 
 
+@ultron_router.get("/v1/ultron/live")
+def ultron_live(request: Request) -> dict[str, Any]:
+    """Gemini Live: whether a key is set, and today's allowance."""
+    _check(request)
+    from ultron.server import live_voice
+
+    return live_voice.status()
+
+
+@ultron_router.post("/v1/ultron/live/settings")
+def ultron_live_settings(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    _check(request, json_body=True)
+    from ultron.server import live_voice
+
+    try:
+        live_voice.set_daily_minutes(int(body.get("daily_minutes", 0)))
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=400, detail="daily_minutes must be a number"
+        ) from None
+    return live_voice.status()
+
+
+@ultron_router.post("/v1/ultron/live/session")
+def ultron_live_session(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    """A one-use Gemini Live key for one conversation (see live_voice)."""
+    _check(request, json_body=True)
+    from ultron.server import live_voice
+
+    language = body.get("language")
+    try:
+        return live_voice.start(language if isinstance(language, str) else None)
+    except live_voice.LiveUnavailable as exc:
+        raise HTTPException(
+            status_code=exc.status, detail={"code": exc.code, "message": exc.message}
+        ) from None
+
+
+@ultron_router.post("/v1/ultron/live/end")
+def ultron_live_end(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    _check(request, json_body=True)
+    from ultron.server import live_voice
+
+    try:
+        seconds = int(body.get("seconds", 0))
+    except (TypeError, ValueError):
+        seconds = 0
+    return live_voice.end(str(body.get("session_id", "")), seconds)
+
+
 @ultron_router.get("/v1/ultron/voice/security")
 def ultron_voice_security(request: Request) -> dict[str, Any]:
     """The voice security level (off, risky, always) and whether a voice is learned."""

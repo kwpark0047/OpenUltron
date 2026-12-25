@@ -729,4 +729,19 @@ export const ko: Record<string, string> = {
     '한국어 음성 인식 모델을 준비하는 중이에요: {pct}% (약 1.6GB, 처음 한 번만). 그동안은 작은 모델이 들어요.',
   'The Korean speech model couldn’t be downloaded, so a smaller model listens. Check the internet and restart Ultron.':
     '한국어 음성 인식 모델을 받지 못해서 작은 모델이 듣고 있어요. 인터넷을 확인하고 Ultron을 다시 시작해 주세요.',
+  // Gemini Live
+  'Gemini Live (real-time voice)': 'Gemini Live (실시간 음성)',
+  'Listening now: {engine}': '지금 듣는 방식: {engine}',
+  'the browser’s speech recognition': '브라우저 음성 인식(Chrome이면 Google)',
+  'local Whisper': 'PC Whisper',
+  'Talk through Gemini Live while today’s free time lasts': '오늘 무료 시간 동안 Gemini Live로 대화하기',
+  'Gemini Live minutes a day': '하루 Gemini Live 시간(분)',
+  'Left today: {min} min {sec} s. After that, the browser’s speech recognition listens and the usual AI answers. On Google’s free tier, conversations may be used to improve Google’s products.':
+    '오늘 남은 시간: {min}분 {sec}초. 다 쓰면 브라우저 음성 인식으로 듣고 평소 AI가 답해요. Google 무료 등급에서는 대화가 Google 개선에 쓰일 수 있어요.',
+  'Add GEMINI_API_KEY to cloud-keys.env and restart Ultron to talk in real time.':
+    '실시간으로 대화하려면 cloud-keys.env에 GEMINI_API_KEY를 넣고 Ultron을 다시 시작해 주세요.',
+  'Today’s free Gemini Live time is used up, so I’m listening with the browser’s speech recognition again.':
+    '오늘 Gemini Live 무료 시간을 다 써서 다시 브라우저 음성 인식으로 들을게요.',
+  'Gemini Live couldn’t connect ({why}), so I’m listening with the browser’s speech recognition.':
+    'Gemini Live에 연결하지 못해서({why}) 브라우저 음성 인식으로 들을게요.',
 };

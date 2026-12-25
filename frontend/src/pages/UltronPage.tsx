@@ -12,6 +12,7 @@ import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, isOwnerBlob, t
 import { monthStats } from '../lib/supportStats';
 import { messageTime, stampLines } from '../lib/msgTime';
 import { afterFuzzyWake } from '../lib/koreanWake';
+import { LiveSession, liveStatus, type LiveEnd, type LiveStatus } from '../lib/geminiLive';
 import { shouldAutoStartMic, transcriptStandbyHint } from '../lib/handsFree';
 import { useSupporter } from '../lib/early';
 import { checkKey, saveKey } from '../lib/license';
@@ -51,7 +52,7 @@ const CUPS = ['coffee', 'chai', 'tea', 'café', 'Kaffee', 'té', 'चाय']; /
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
 type Look = 'orb' | 'humanoid';
-type Line = { role: 'user' | 'ultron' | 'system'; text: string; meta?: string; at?: number }; // at: ms, shown under the line
+type Line = { role: 'user' | 'ultron' | 'system'; text: string; meta?: string; at?: number; live?: boolean }; // at: ms, shown under the line; live: a Gemini Live line still growing
 
 const ACCENTS = {
   ultron: { label: 'Ultron red', c: '#ff2a1f' },
@@ -95,6 +96,8 @@ export type Settings = {
   wakeWord: boolean;
   koWake?: KoWake; // the Korean wake word: 지니야 (default, easy to say) or 울트론
   koWhisper?: boolean; // Korean was switched to local Whisper (large-v3-turbo) once
+  koEars?: number; // 2: Korean was moved to the browser's (Chrome's) recognizer once
+  liveVoice?: boolean; // talk through Gemini Live while today's free time lasts (default on)
   sensitivity: number; // 1 (noisy room) .. 5 (quiet room)
   pauseMs: number; // silence that ends your sentence
   bargeIn: boolean; // talking while Ultron speaks interrupts it
@@ -695,8 +698,12 @@ export function UltronPage() {
   // Korean is read by the PC's large Whisper model (large-v3-turbo): far better at
   // Korean than the browser's recognizer on this window. Switched once, so a later
   // pick in Settings stays.
+  // Korean listens with the browser's recognizer, which in the Chrome window Ultron now
+  // opens is Google's (the phone assistant's free path); conversations go to Gemini Live
+  // while its free time lasts, and local Whisper stays the fallback. Moved once, so a
+  // later pick in Settings stays.
   useEffect(() => {
-    if (/^ko/.test(settings.lang) && !settings.koWhisper && !onPhone()) update({ ears: 'whisper', koWhisper: true });
+    if (/^ko/.test(settings.lang) && settings.koEars !== 2 && !onPhone()) update({ ears: 'browser', koEars: 2 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.lang]);
   // Its first download (about 1.6 GB) shows as a progress line; null when nothing to say.
@@ -1070,6 +1077,7 @@ export function UltronPage() {
   );
 
   const interrupt = useCallback(() => {
+    liveRef.current?.stop(); // a Gemini Live conversation ends too
     runIdRef.current++;
     orbRef.current.tools = 0;
     orbRef.current.effort = 'easy';
@@ -1399,6 +1407,138 @@ export function UltronPage() {
     [go, orbBeat, playBrowser, playKokoro, resume, say],
   );
 
+  // ------------------------------------------------------------- Gemini Live
+  // A real-time conversation while today's free Gemini time lasts. Its one tool hands
+  // the request to Ultron's own brain, so PC control, Korean confirmations and voice
+  // security work as before. No key, no time left or any error: back to the normal
+  // ears (Chrome's recognizer, then Whisper) and brain, said once in the transcript.
+  const liveRef = useRef<LiveSession | null>(null);
+  const liveOffRef = useRef(''); // why Gemini Live is off until the page reloads ('' = on)
+  const liveMicRef = useRef<Int16Array[]>([]); // its last few seconds of mic audio
+  const [liveInfo, setLiveInfo] = useState<LiveStatus | null>(null);
+  const liveInfoRef = useRef<LiveStatus | null>(null); // read from callbacks made earlier
+  liveInfoRef.current = liveInfo;
+  const [liveOn, setLiveOn] = useState(false);
+  useEffect(() => {
+    if (!onPhone()) void liveStatus().then(setLiveInfo);
+  }, []);
+  const wantsLive = () =>
+    !onPhone() && settingsRef.current.liveVoice !== false && !liveOffRef.current && !!liveInfoRef.current?.available && (liveInfoRef.current?.left_seconds ?? 0) >= 10;
+
+  const liveLine = useCallback((role: 'user' | 'ultron', text: string, done: boolean) => {
+    setLog((l) => {
+      const last = l[l.length - 1];
+      const line: Line = { role, text, live: !done };
+      return last?.live && last.role === role ? [...l.slice(0, -1), { ...line, at: last.at }] : [...l.slice(-60), line];
+    });
+  }, [setLog]);
+
+  /** Ultron's brain answering one request from Gemini Live (its ultron_do tool). */
+  const brainFor = useCallback(async (request: string): Promise<string> => {
+    const s = settingsRef.current;
+    const mic = liveMicRef.current;
+    if (mic.length) {
+      // The voice check for a "yes" (voice security): the last few seconds heard.
+      const pcm = new Int16Array(mic.reduce((n, c) => n + c.length, 0));
+      let at = 0;
+      for (const c of mic) pcm.set(c, at), (at += c.length);
+      await checkOwnerPcm(pcm, 16000);
+    }
+    const r = await fetch(hub() + '/v1/ultron/reply/stream', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        conversation_id: 'voice',
+        spoken: true,
+        messages: [...historyRef.current.slice(-6), { role: 'user', content: request }],
+        events: true,
+        reply_language: /^en/.test(s.lang) ? undefined : s.lang,
+      }),
+    });
+    if (!r.ok || !r.body) throw new Error(`brain ${r.status}`);
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let partial = '', text = '', failed = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const { text: chunk, events, rest } = splitStatusFrames(partial + dec.decode(value, { stream: true }));
+      partial = rest;
+      for (const ev of events) if (ev.type === 'error') failed = ev.detail?.message || failed;
+      text += chunk;
+    }
+    return text.trim() || failed || '(no answer)';
+  }, []);
+
+  const startLive = useCallback(async (first: string) => {
+    const s = settingsRef.current;
+    ++runIdRef.current;
+    recogRef.current?.abort(); // the conversation has its own mic
+    recogRef.current = null;
+    void stopRecorder();
+    setErrorReport(null);
+    go('thinking');
+    const onlyName = first === wakeOnlyReply(s.lang);
+    if (first && !onlyName) say({ role: 'user', text: first });
+    let lastAsked = first;
+    let started = false; // set once Gemini answered the setup
+    const session = new LiveSession({
+      onTranscript: (text, fromUser, done) => {
+        liveLine(fromUser ? 'user' : 'ultron', text, done);
+        if (!done) return;
+        historyRef.current.push({ role: fromUser ? 'user' : 'assistant', content: text });
+        historyRef.current = historyRef.current.slice(-HISTORY_LIMIT);
+        if (fromUser) lastAsked = text;
+        else if (lastAsked) void logTurn(lastAsked, cleanForSpeech(text, s.creator));
+      },
+      onSpeaking: (speaking) => {
+        if (speaking) go('speaking');
+        else {
+          markSpoke();
+          go('listening');
+        }
+      },
+      onTool: async (name, args) => {
+        if (name !== 'ultron_do') return { error: `unknown tool ${name}` };
+        go('thinking');
+        orbRef.current.tools = 1;
+        try {
+          return { result: await brainFor(String(args.request ?? '')) };
+        } finally {
+          orbRef.current.tools = 0;
+        }
+      },
+      onMic: (pcm) => {
+        liveMicRef.current = [...liveMicRef.current, pcm].slice(-32); // about 4 s at 16 kHz
+      },
+      onEnd: (reason: LiveEnd, detail?: string) => {
+        liveRef.current = null;
+        liveMicRef.current = [];
+        setLiveOn(false);
+        void liveStatus().then(setLiveInfo);
+        const note =
+          reason === 'quota' || reason === 'time'
+            ? t('Today’s free Gemini Live time is used up, so I’m listening with the browser’s speech recognition again.')
+            : reason === 'error'
+              ? t('Gemini Live couldn’t connect ({why}), so I’m listening with the browser’s speech recognition.', { why: detail ?? '' })
+              : '';
+        if (reason === 'quota' || reason === 'no_key' || reason === 'error') liveOffRef.current = reason;
+        if (note) setLog((l) => [...l, { role: 'system', text: note, meta: 'note' }]); // shown in the transcript
+        if (!started && first && !onlyName) return void respond(first, true); // it never answered
+        resumeRef.current();
+      },
+    });
+    liveRef.current = session;
+    started = await session.start(s.lang, first && !onlyName ? first : undefined);
+    if (started) {
+      setLiveOn(true);
+      go('listening');
+    }
+  }, [go, say, liveLine, brainFor, respond, stopRecorder]);
+  const startLiveRef = useRef(startLive);
+  startLiveRef.current = startLive;
+  useEffect(() => () => liveRef.current?.stop(), []);
+
   /** Settings: say a short line in one of the Korean voices, so you can hear it before you pick it. */
   const [previewing, setPreviewing] = useState<KoVoiceId | null>(null);
   const [koNote, setKoNote] = useState(''); // which voice the preview really used, and why
@@ -1527,7 +1667,8 @@ export function UltronPage() {
         if (!awake) orbBeat('wakeAt');
         said = (fuzzy ?? said.replace(new RegExp(`^.*?${WAKE.source}[,.!?]?\\s*`, 'i'), '')) || wakeOnlyReply(settingsRef.current.lang);
       }
-      await respond(said, true);
+      if (wantsLive()) await startLiveRef.current(said);
+      else await respond(said, true);
     },
     [interrupt, orbBeat, respond, resume],
   );
@@ -1635,7 +1776,8 @@ export function UltronPage() {
       phoneEarsRef.current = !phoneEarsRef.current;
       if (!phoneEarsRef.current) stopNative();
       resume();
-    } else if (streamRef.current) stopMic();
+    } else if (liveRef.current) liveRef.current.stop(); // ends the Gemini Live conversation
+    else if (streamRef.current) stopMic();
     else void startMic();
   }, [interrupt, resume, startMic, stopMic]);
 
@@ -2102,7 +2244,7 @@ export function UltronPage() {
           <div className="jv-body" inert={folded.log}>
           <div ref={logRef} className="jv-log-body" aria-live="polite">
             {!log.some((l) => l.role !== 'system') && <p className="jv-hint">{t(transcriptStandbyHint(!!settings.autoListen, !!settings.wakeWord), { name: wakeName })}</p>}
-            {log.map((l, i) => (l.role !== 'system' || isIgnoredNote(l.text)) && (
+            {log.map((l, i) => (l.role !== 'system' || isIgnoredNote(l.text) || l.meta === 'note') && (
               <p key={i} className={`jv-line jv-${l.role}`}>
                 <b>{t(l.role === 'user' ? 'You' : l.role === 'ultron' ? 'Ultron' : 'System')}</b>
                 {l.text || <span className="jv-dots" aria-label={t('thinking')}>···</span>}
@@ -2559,6 +2701,45 @@ export function UltronPage() {
                 <option value="whisper">{t('Private (local Whisper, ~2–4 s slower)')}</option>
               </select>
             </label>
+            <fieldset>
+              <legend>{t('Gemini Live (real-time voice)')}</legend>
+              <p className="jv-hint">
+                {t('Listening now: {engine}', {
+                  engine: liveOn ? 'Gemini Live' : settings.ears === 'browser' ? t('the browser’s speech recognition') : t('local Whisper'),
+                })}
+              </p>
+              {liveInfo?.available ? (
+                <>
+                  <label className="jv-check">
+                    <input type="checkbox" checked={settings.liveVoice !== false} onChange={(e) => update({ liveVoice: e.target.checked })} />
+                    {t('Talk through Gemini Live while today’s free time lasts')}
+                  </label>
+                  <label>
+                    {t('Gemini Live minutes a day')} <output>{Math.round(liveInfo.daily_seconds / 60)}</output>
+                    <input
+                      type="range" min="0" max="60" step="5" value={Math.round(liveInfo.daily_seconds / 60)}
+                      onChange={(e) => {
+                        const daily_minutes = Number(e.target.value);
+                        setLiveInfo({ ...liveInfo, daily_seconds: daily_minutes * 60, left_seconds: Math.max(0, daily_minutes * 60 - liveInfo.used_seconds) });
+                        void fetch(hub() + '/v1/ultron/live/settings', {
+                          method: 'POST',
+                          headers: authHeaders({ 'Content-Type': 'application/json' }),
+                          body: JSON.stringify({ daily_minutes }),
+                        }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setLiveInfo(d)).catch(() => undefined);
+                      }}
+                    />
+                  </label>
+                  <p className="jv-hint">
+                    {t('Left today: {min} min {sec} s. After that, the browser’s speech recognition listens and the usual AI answers. On Google’s free tier, conversations may be used to improve Google’s products.', {
+                      min: Math.floor(liveInfo.left_seconds / 60),
+                      sec: liveInfo.left_seconds % 60,
+                    })}
+                  </p>
+                </>
+              ) : (
+                <p className="jv-hint">{t('Add GEMINI_API_KEY to cloud-keys.env and restart Ultron to talk in real time.')}</p>
+              )}
+            </fieldset>
 
             <label>
               {t('Language you speak')}
