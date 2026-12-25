@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react';
 import type React from 'react';
 import { useNavigate } from 'react-router';
 import { ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
@@ -10,6 +10,7 @@ import { isBargeIn, isPastEcho } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, isOwnerBlob, type Verdict } from '../lib/voiceCheck';
 import { monthStats } from '../lib/supportStats';
+import { messageTime, stampLines } from '../lib/msgTime';
 import { shouldAutoStartMic, transcriptStandbyHint } from '../lib/handsFree';
 import { useSupporter } from '../lib/early';
 import { checkKey, saveKey } from '../lib/license';
@@ -49,7 +50,7 @@ const CUPS = ['coffee', 'chai', 'tea', 'café', 'Kaffee', 'té', 'चाय']; /
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
 type Look = 'orb' | 'humanoid';
-type Line = { role: 'user' | 'ultron' | 'system'; text: string; meta?: string };
+type Line = { role: 'user' | 'ultron' | 'system'; text: string; meta?: string; at?: number }; // at: ms, shown under the line
 
 const ACCENTS = {
   ultron: { label: 'Ultron red', c: '#ff2a1f' },
@@ -394,7 +395,12 @@ export function UltronPage() {
     const quiet = setTimeout(() => setFlying(false), 5 * 60_000);
     return () => clearTimeout(quiet);
   }, [flying, phase]);
-  const [log, setLog] = useState<Line[]>([]);
+  const [log, setRawLog] = useState<Line[]>([]);
+  // Every line gets the time it was said, for the small time under it in the transcript.
+  const setLog = useCallback(
+    (u: SetStateAction<Line[]>) => setRawLog((prev) => stampLines(prev, typeof u === 'function' ? u(prev) : u)),
+    [],
+  );
   const [errorReport, setErrorReport] = useState<ErrorReportInput | null>(null);
   // Phone app: 'synced' = the PC answers (its brain, voice, history); else 'standalone'.
   const [link, setLinkState] = useState<'pc' | 'synced' | 'standalone'>(onPhone() ? 'standalone' : 'pc');
@@ -417,7 +423,7 @@ export function UltronPage() {
     if (onPhone()) setLinkState(ok ? 'synced' : 'standalone');
     // Shared chat: show where you left off (on the PC or the phone), and remember it.
     const past = await fetchHistory();
-    setLog((l) => (l.length ? l : past.map((e) => ({ role: e.role, text: e.text, meta: e.from === 'phone' ? 'phone' : undefined }))));
+    setLog((l) => (l.length ? l : past.map((e) => ({ role: e.role, text: e.text, meta: e.from === 'phone' ? 'phone' : undefined, at: e.ts ? e.ts * 1000 : undefined }))));
     const fresh = Number(localStorage.getItem(FRESH_KEY) || 0); // "new conversation"
     if (!historyRef.current.length)
       historyRef.current = past.filter((e) => e.ts > fresh).slice(-10).map((e) => ({ role: e.role === 'ultron' ? 'assistant' : 'user', content: e.text }));
@@ -886,7 +892,7 @@ export function UltronPage() {
     r.onerror = (e: any) => {
       console.warn('[ultron] speech recognition error:', e.error, e.message);
       if (!['no-speech', 'aborted'].includes(e.error)) {
-        setLog((l) => [...l, { role: 'system', text: `Speech recognition: ${e.error}${e.message ? ` (${e.message})` : ''}` }]);
+        setLog((l) => [...l, { role: 'system', text: t('Speech recognition: {why}', { why: `${e.error}${e.message ? ` (${e.message})` : ''}` }) }]);
       }
       if (e.error === 'network' && ++netErrRef.current < 3) {
         retryMs = 1000; // internet blip: retry the browser recognizer first
@@ -894,7 +900,7 @@ export function UltronPage() {
       }
       if (['not-allowed', 'service-not-allowed', 'network', 'language-not-supported'].includes(e.error)) {
         failed = true;
-        setLog((l) => [...l, { role: 'system', text: `Browser speech recognition unavailable (${e.error}); using local Whisper.` }]);
+        setLog((l) => [...l, { role: 'system', text: t('Browser speech recognition unavailable ({why}); using local Whisper.', { why: e.error }) }]);
         setSettings((s) => ({ ...s, ears: 'whisper' }));
         settingsRef.current = { ...settingsRef.current, ears: 'whisper' };
       }
@@ -2002,7 +2008,7 @@ export function UltronPage() {
 
       {isDown(dead) && (
         <div className="jv-dead" role="alert">
-          <b>{BANNER.title}</b> {BANNER.hint} <code>{BANNER.command}</code>
+          <b>{t(BANNER.title)}</b> {t(BANNER.hint)} <code>{t(BANNER.command)}</code>
         </div>
       )}
 
@@ -2020,6 +2026,7 @@ export function UltronPage() {
               <p key={i} className={`jv-line jv-${l.role}`}>
                 <b>{t(l.role === 'user' ? 'You' : l.role === 'ultron' ? 'Ultron' : 'System')}</b>
                 {l.text || <span className="jv-dots" aria-label={t('thinking')}>···</span>}
+                {l.at && l.text && <time className="jv-time" dateTime={new Date(l.at).toISOString()}>{messageTime(l.at)}</time>}
               </p>
             ))}
             {errorReport && (
@@ -2864,6 +2871,7 @@ const CSS = `
 .jv-log-body{overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .jv-line{flex:none;margin:0;font-size:15px;line-height:1.55}
 .jv-line b{display:block;font:600 11px/1.6 "Cascadia Mono",Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.jv-line .jv-time{display:block;margin-top:2px;font:10.5px/1.4 "Cascadia Mono",Consolas,monospace;letter-spacing:.04em;color:var(--muted);opacity:.75}
 .jv-ultron b{color:var(--acc)}
 .jv-system{color:#ffb4a8;font-size:13px}
 .jv-hint{margin:0;color:var(--muted);font-size:14px}

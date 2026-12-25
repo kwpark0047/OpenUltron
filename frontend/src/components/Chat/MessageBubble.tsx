@@ -15,6 +15,7 @@ import { SpeakMessageButton } from './SpeakMessageButton';
 import type { ChatMessage } from '../../types';
 import { stripThinkTags } from '../../lib/message-text';
 import { t } from '../../lib/i18n';
+import { messageTime } from '../../lib/msgTime';
 
 interface Props {
   message: ChatMessage;
@@ -133,7 +134,7 @@ export function MessageBubble({ message, isLive = false }: Props) {
 
   if (isUser) {
     return (
-      <div className="flex justify-end mb-4">
+      <div className="flex flex-col items-end mb-4">
         <div
           dir="auto"
           className="max-w-[85%] px-4 py-2.5 text-sm leading-relaxed"
@@ -147,6 +148,7 @@ export function MessageBubble({ message, isLive = false }: Props) {
         >
           {message.content}
         </div>
+        {message.timestamp > 0 && <MessageTime at={message.timestamp} />}
       </div>
     );
   }
@@ -196,6 +198,7 @@ export function MessageBubble({ message, isLive = false }: Props) {
         {!isUser && !isLive && (
           <SpeakMessageButton messageId={message.id} content={cleanContent} />
         )}
+        {message.timestamp > 0 && <MessageTime at={message.timestamp} />}
       </div>
       <XRayFooter
         usage={message.usage}
@@ -203,5 +206,18 @@ export function MessageBubble({ message, isLive = false }: Props) {
         isResearch={message.isResearch}
       />
     </div>
+  );
+}
+
+/** The small time under a message: "오후 2:50", with the date when it is from another day. */
+function MessageTime({ at }: { at: number }) {
+  return (
+    <time
+      className="text-[11px] mt-1"
+      style={{ color: 'var(--color-text-tertiary)' }}
+      dateTime={new Date(at).toISOString()}
+    >
+      {messageTime(at)}
+    </time>
   );
 }

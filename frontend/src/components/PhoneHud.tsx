@@ -5,6 +5,7 @@ import { ArrowUp, Camera, Crosshair, MessageSquareText, Mic, Orbit, PersonStandi
 import { openKeyPage } from '../lib/brain';
 import { allowPilot } from '../lib/pilot';
 import { t, t as tr } from '../lib/i18n';
+import { messageTime } from '../lib/msgTime';
 
 /**
  * The phone's face: one living core, one line of large text, one glass dock in thumb
@@ -12,7 +13,7 @@ import { t, t as tr } from '../lib/i18n';
  * Only the layout lives here: UltronPage keeps the brain, voice and state for PC and phone.
  */
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
-type Line = { role: 'user' | 'ultron' | 'system'; text: string };
+type Line = { role: 'user' | 'ultron' | 'system'; text: string; at?: number };
 export type Sheet = 'chat' | 'activity' | 'pc';
 
 const IDEAS = ['Plan my day', 'What’s in the news today?', 'Explain something new to me'];
@@ -169,7 +170,7 @@ export function PhoneHud(p: {
             <div className="ph-body" ref={chatRef} role="tabpanel">
               {p.sheet === 'chat' &&
                 (log.length ? (
-                  log.map((l, i) => <p key={i} className={`ph-msg ph-${l.role}`}>{l.text || '···'}</p>)
+                  log.map((l, i) => <p key={i} className={`ph-msg ph-${l.role}`}>{l.text || '···'}{l.at && l.text && <time className="ph-time">{messageTime(l.at)}</time>}</p>)
                 ) : (
                   <p className="ph-empty">{t('Your chats with Ultron show up here.')}</p>
                 ))}
@@ -289,6 +290,7 @@ const CSS = `
 .ph-msg.ph-user{align-self:flex-end;padding:11px 16px;border-radius:22px 22px 6px 22px;background:color-mix(in srgb,var(--acc) 34%,#1c0808)}
 .ph-msg.ph-ultron{align-self:flex-start;padding:4px 0}
 .ph-msg.ph-system{align-self:center;text-align:center;font-size:14px;color:var(--muted)}
+.ph-msg .ph-time{display:block;margin-top:3px;font-size:11px;opacity:.6}
 .ph-pilot{height:auto;max-height:86dvh;overflow-y:auto;gap:14px;padding-bottom:max(env(safe-area-inset-bottom),24px)}
 .ph-pilot h2{margin:0;font:500 21px/1.3 "Geist Variable",sans-serif}
 .ph-pilot p{margin:0;padding:0 16px;font-size:16px;line-height:1.5}.ph-pilot .ph-fine{font-size:14px;color:var(--muted)}

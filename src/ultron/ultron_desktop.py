@@ -46,6 +46,9 @@ HOME_DIR = get_config_dir()
 KEYS = HOME_DIR / "cloud-keys.env"
 SETTINGS = HOME_DIR / "desktop.json"
 API = "http://127.0.0.1:8000"
+# The server keeper: checked every KEEPER_EVERY_S; KEEPER_MISSES closed checks in a row
+# mean it stopped; at most KEEPER_MAX_RESTARTS restarts in 10 minutes.
+KEEPER_EVERY_S, KEEPER_MISSES, KEEPER_MAX_RESTARTS = 5, 3, 3
 HUD_PORT = 5173  # ensure_services moves API/HUD to free ports if other apps hold these
 HUD = "http://localhost:5173/ultron"  # vite binds IPv6 localhost; 127.0.0.1 gives a network error
 SR = 16000
@@ -1552,7 +1555,50 @@ class UltronApp:
         self.set_state("idle")
         threading.Thread(target=self._events, daemon=True, name="ultron-events").start()
         threading.Thread(target=self.ears.run, daemon=True, name="ultron-ears").start()
+        threading.Thread(
+            target=self._keep_server, daemon=True, name="ultron-keeper"
+        ).start()
         self.mouth.say("Ultron online.")
+
+    def _keep_server(self) -> None:
+        """Start the server again when it stops while the app still runs.
+
+        Without this the window stays open on a dead server: every request answers 502
+        and Ultron only shows "waiting" (seen on a PC after its python was stopped by
+        hand while the app and the HUD lived on). A few restarts at most, so a server
+        that crashes on start doesn't loop forever."""
+        misses, restarts = 0, []
+        while not self.done:
+            time.sleep(KEEPER_EVERY_S)
+            if _port_open(int(API.rsplit(":", 1)[1])):
+                misses = 0
+                continue
+            misses += 1
+            if misses < KEEPER_MISSES:
+                continue
+            misses = 0
+            now = time.time()
+            restarts = [t for t in restarts if now - t < 600] + [now]
+            if len(restarts) > KEEPER_MAX_RESTARTS:
+                log.error("The Ultron server keeps stopping; not starting it again")
+                self.set_state("failed")
+                self.notify(
+                    "The Ultron server keeps stopping. Details are in "
+                    "desktop-services.log."
+                )
+                return
+            log.warning("The Ultron server stopped; starting it again")
+            self.set_state("starting")
+            try:
+                problems = ensure_services()
+            except Exception:
+                log.exception("Couldn't start the Ultron server again")
+                problems = ["Couldn't start the Ultron server again"]
+            if _port_open(int(API.rsplit(":", 1)[1])):
+                log.info("The Ultron server is back")
+                self.set_state("idle")
+            elif problems:
+                self.notify(problems[0] + ". Details are in desktop.log.")
 
     def run(self) -> None:
         import pystray

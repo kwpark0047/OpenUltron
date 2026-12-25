@@ -705,4 +705,10 @@ export const ko: Record<string, string> = {
   Latency: '지연 시간',
   'Token budget': '토큰 한도',
   Tokens: '토큰',
+  // Server down banner and speech recognition notes
+  'Ultron’s server isn’t answering.': '울트론 서버에 연결할 수 없어요.',
+  'Check the tray icon, or run': 'Ultron을 완전히 끄고 Start Ultron.cmd로 다시 켜 주세요. 상태 확인 명령:',
+  'ultron doctor': '.venv\\Scripts\\ultron doctor',
+  'Speech recognition: {why}': '음성 인식 오류: {why}',
+  'Browser speech recognition unavailable ({why}); using local Whisper.': '브라우저 음성 인식을 쓸 수 없어요({why}). 이 PC의 Whisper로 들을게요.',
 };
