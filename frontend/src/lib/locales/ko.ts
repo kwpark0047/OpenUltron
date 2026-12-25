@@ -436,13 +436,13 @@ export const ko: Record<string, string> = {
   // 음성 모드 상태·설정
   Standby: '대기 중',
   Listening: '듣는 중',
-  'Listening for “Ultron”': '“울트론”을 기다리는 중',
+  'Listening for “{name}”': '“{name}” 부르기를 기다리는 중',
   'Listening · follow-up {n}s': '듣는 중 · 이어 말하기 {n}초',
   Processing: '처리 중',
   Speaking: '말하는 중',
   Mic: '마이크',
-  'Hands-free is on — say “Ultron”, then speak. You can also press Space or type below.':
-    '핸즈프리가 켜져 있어요. “울트론”이라고 부른 뒤 말하세요. Space를 누르거나 아래에 입력해도 돼요.',
+  'Hands-free is on — say “{name}”, then speak. You can also press Space or type below.':
+    '핸즈프리가 켜져 있어요. “{name}” 하고 부른 뒤 말하세요. Space를 누르거나 아래에 입력해도 돼요.',
   'Hands-free is on — speak anytime without pressing Space. You can also type below.':
     '핸즈프리가 켜져 있어요. Space를 누르지 않고 언제든 말하세요. 아래에 입력해도 돼요.',
   'Press Space, tap the core, or enable Hands-free to speak. You can also type below.':
@@ -457,7 +457,7 @@ export const ko: Record<string, string> = {
   'Created by (stays on this PC)': '만든 사람 (이 PC에만 저장)',
   'Interrupt Ultron by talking over it (best with headphones)': '말을 걸어 울트론 말 끊기 (헤드폰 권장)',
   'Hands-free (start listening automatically without pressing Space)': '핸즈프리 (Space 없이 자동으로 듣기)',
-  'Say “Ultron” to start (follow-ups within 30 s don’t need it)': '“울트론”이라고 불러서 시작 (30초 안의 이어 말하기는 부르지 않아도 됨)',
+  'Say “{name}” to start (follow-ups within 30 s don’t need it)': '“{name}” 하고 불러서 시작 (30초 안의 이어 말하기는 부르지 않아도 됨)',
   'Reset my voice and start fresh': '내 목소리 지우고 새로 녹음',
   'Pair my phone': '내 휴대폰 연결',
   'Unpair all phones': '모든 휴대폰 연결 끊기',
@@ -584,7 +584,7 @@ export const ko: Record<string, string> = {
   'Its own AI only (private, slower)': 'PC 자체 AI만 (비공개, 느림)',
   'Phone voice (instant)': '휴대폰 목소리 (즉시)',
   'Kokoro (your PC, about 3 s per sentence)': 'Kokoro (내 PC, 문장당 약 3초)',
-  'Say “Ultron” to start': '“울트론”이라고 불러서 시작',
+  'Say “Ultron” to start': '부르는 이름으로 시작',
   'Follow-ups within 30 seconds don’t need it': '30초 안에 이어 말할 때는 부르지 않아도 돼요',
   'ADHD mode': 'ADHD 모드',
   'Short answers, the next step first, one step at a time. Kept on your PC': '짧은 답변, 다음 할 일 먼저, 한 번에 한 단계. PC에 저장돼요',
@@ -658,7 +658,7 @@ export const ko: Record<string, string> = {
   "Didn't catch that: {why}": '잘 못 들었어요: {why}',
   'Cloud unavailable, using local model ({why}).': '클라우드를 쓸 수 없어서 내 컴퓨터 모델로 답해요({why}).',
   "Didn't act on “{said}”: too short to tell it's you. Say a bit more, like “yes, please, Ultron” or “no, cancel that”, or type it.":
-    '“{said}”에는 따르지 않았어요. 너무 짧아서 주인님 목소리인지 알 수 없어요. “네, 울트론”이나 “아니, 취소해”처럼 조금 더 길게 말하거나 입력해 주세요.',
+    '“{said}”에는 따르지 않았어요. 너무 짧아서 주인님 목소리인지 알 수 없어요. “네, 진행해 줘”나 “아니, 취소해”처럼 조금 더 길게 말하거나 입력해 주세요.',
   'Ignored “{said}” (not your voice).': '“{said}”는 무시했어요(주인님 목소리가 아니에요).',
   'Cause:': '원인:',
   'Copy details': '자세한 내용 복사',
@@ -711,4 +711,17 @@ export const ko: Record<string, string> = {
   'ultron doctor': '.venv\\Scripts\\ultron doctor',
   'Speech recognition: {why}': '음성 인식 오류: {why}',
   'Browser speech recognition unavailable ({why}); using local Whisper.': '브라우저 음성 인식을 쓸 수 없어요({why}). 이 PC의 Whisper로 들을게요.',
+  // Wake word and voice security
+  'Wake word': '부르는 이름(깨움말)',
+  'Voice security': '목소리 확인 (보안 단계)',
+  'Off: no voice check (fastest)': '끔: 목소리 확인 안 함 (가장 빠름)',
+  'Important steps only: check my voice before closing, sending, files or power':
+    '중요한 작업만: 닫기·보내기·파일·전원 작업 전에만 확인',
+  'Always: answer only my voice': '항상: 내 목소리에만 답함',
+  'Off: anyone near the mic, not only you, can talk to Ultron and say yes to an action.':
+    '끔: 주인님뿐 아니라 마이크 근처의 다른 사람 목소리로도 말을 걸고 작업을 승인할 수 있어요.',
+  'A yes to closing, sending, files or power must sound like you; a very short “yes” may need saying again. Needs your voice recorded.':
+    '닫기·보내기·파일·전원 작업을 승인할 때만 주인님 목소리인지 확인해요. 아주 짧은 “네”는 다시 말해야 할 수 있어요. 내 목소리 녹음이 필요해요.',
+  'Every sentence is checked against your voice first, which takes a moment, and other voices are ignored. Needs your voice recorded.':
+    '모든 말을 먼저 주인님 목소리와 비교해요. 조금 느려지고, 다른 사람 목소리는 무시해요. 내 목소리 녹음이 필요해요.',
 };

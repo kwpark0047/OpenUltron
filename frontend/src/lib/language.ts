@@ -15,8 +15,16 @@ export function isKorean(text: string): boolean {
 }
 
 /** "울트론", the name said in Korean, with what Korean adds after it when calling someone (아, 야, 님). */
-// Includes how Korean speech-to-text has misheard it on a real PC: 얼트롬, 올초론.
-export const KOREAN_WAKE = '(?:울트론|울트런|울뜨론|얼트론|얼트롬|울트롬|올트론|올트롬|올초론|울초론)(?:아|야|님)?';
+// Korean wake words. "울트론" is hard to say, so Korean defaults to "지니야" (Settings >
+// 부르는 이름). Each includes how speech-to-text has misheard it on a real PC.
+const KO_ULTRON = '(?:울트론|울트런|울뜨론|얼트론|얼트롬|울트롬|올트론|올트롬|올초론|울초론)(?:아|야|님)?';
+const KO_JINI = '(?:헤이\\s*)?(?:지니|진이|찌니)(?:야|아|님)?';
+export type KoWake = 'jini' | 'ultron';
+export const KO_WAKE_NAMES: Record<KoWake, string> = { jini: '지니야', ultron: '울트론' };
+/** The wake word picked for Korean, as a regular-expression fragment. */
+export const koreanWake = (w: KoWake | undefined): string => (w === 'ultron' ? KO_ULTRON : KO_JINI);
+/** Either Korean name: what a stop or "new chat" may start with. */
+export const KOREAN_WAKE = `(?:${KO_ULTRON}|${KO_JINI})`;
 
 /** Korean stop words: saying just one of these while Ultron talks stops it, with no reply. */
 const KOREAN_STOP = new RegExp(`^\\s*(${KOREAN_WAKE}[\\s,]*)?(멈춰|그만|잠깐|조용히?|스톱)(\\s*(해|해요|해줘|해 줘|하세요))?[\\s.!,]*(${KOREAN_WAKE})?[\\s.!]*$`);

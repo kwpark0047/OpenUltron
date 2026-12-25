@@ -193,7 +193,7 @@ def _unverified_spoken_reply(
     runs = _YES.match(last) or (
         draft.get("kind") == "pc" and _restates(last, draft.get("say", ""))
     )
-    if not voice_id.active() or not runs:
+    if not voice_id.checks(risky=True) or not runs:
         return False
     ts, at = _OWNER_MATCH.pop(conv, (None, 0.0))  # one match vouches for one answer
     return ts != draft.get("ts") or time.time() - at > OWNER_FRESH_SECONDS
@@ -3241,6 +3241,29 @@ def ultron_voice(request: Request) -> dict[str, Any]:
     return {"enrolled": voice_id.PRINT.exists(), "lines": voice_id.LINES}
 
 
+@ultron_router.get("/v1/ultron/voice/security")
+def ultron_voice_security(request: Request) -> dict[str, Any]:
+    """The voice security level (off, risky, always) and whether a voice is learned."""
+    _check(request)
+    from ultron import voice_id
+
+    return {"level": voice_id.level(), "enrolled": voice_id.PRINT.exists()}
+
+
+@ultron_router.post("/v1/ultron/voice/security")
+def ultron_voice_security_set(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    _check(request, json_body=True)
+    from ultron import owner_lock, voice_id
+
+    if not owner_lock.allowed("voice_security"):  # lowering it must be the owner's call
+        raise HTTPException(status_code=403, detail="Owner lock is on")
+    try:
+        level = voice_id.set_level(str(body.get("level", "")))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    return {"level": level, "enrolled": voice_id.PRINT.exists()}
+
+
 @ultron_router.post("/v1/ultron/voice")
 async def ultron_voice_learn(request: Request) -> dict[str, Any]:
     """Learn the owner's voice from the recorded lines (multipart, one file each)."""
@@ -3284,7 +3307,8 @@ async def ultron_voice_check(
 
     from ultron import voice_id
 
-    if not voice_id.active():
+    # Voice security (Settings): off never checks, "risky" only the yes to a held action.
+    if not voice_id.checks(risky=_confirm_pending(conv)):
         return {"owner": True, "score": None}
     if not 8000 <= rate <= 96000:
         raise HTTPException(

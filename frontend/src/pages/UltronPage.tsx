@@ -5,7 +5,7 @@ import { ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Se
 import { authHeaders, fetchUltronDiagnostics, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
-import { isHindi, isKorean, isKoreanNewChat, isKoreanStop, KOREAN_WAKE, koreanServerError, replyIn, wakeOnlyReply } from '../lib/language';
+import { isHindi, isKorean, isKoreanNewChat, isKoreanStop, KO_WAKE_NAMES, koreanServerError, koreanWake, replyIn, wakeOnlyReply, type KoWake } from '../lib/language';
 import { isBargeIn, isPastEcho } from '../lib/echo';
 import { afterReply, backoff, BANNER, isDown, type Refusal } from '../lib/refusal';
 import { checkNoAudio, checkOwnerPcm, ignoredNote, isIgnoredNote, isOwnerBlob, type Verdict } from '../lib/voiceCheck';
@@ -92,6 +92,7 @@ export type Settings = {
   creator: string; // used only on this PC, never sent to the cloud model
   autoListen: boolean; // start listening automatically without pressing Space
   wakeWord: boolean;
+  koWake?: KoWake; // the Korean wake word: 지니야 (default, easy to say) or 울트론
   sensitivity: number; // 1 (noisy room) .. 5 (quiet room)
   pauseMs: number; // silence that ends your sentence
   bargeIn: boolean; // talking while Ultron speaks interrupts it
@@ -300,6 +301,8 @@ export function UltronPage() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // What the owner calls Ultron: "지니야" (or "울트론") in Korean, "Ultron" otherwise.
+  const wakeName = /^ko/.test(settings.lang) ? KO_WAKE_NAMES[settings.koWake ?? 'jini'] : 'Ultron';
   const [showSettings, setShowSettings] = useState(false);
   const [settingsPage, setSettingsPage] = useState<SettingsPage>('menu'); // phone
   // First run: the setup tour (step VOICE records the owner's voice). null = closed.
@@ -494,6 +497,27 @@ export function UltronPage() {
       .then((d) => setAdhd(d ? !!d.adhd : null))
       .catch(() => setAdhd(null));
   }, [showSettings]);
+  // Voice security, kept on the PC: off (default, nothing checked), risky (only the yes
+  // to a held action) or always. null: no PC to ask.
+  const [voiceSec, setVoiceSec] = useState<VoiceSecurity | null>(null);
+  useEffect(() => {
+    if (!showSettings) return;
+    fetch(hub() + '/v1/ultron/voice/security', { headers: authHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setVoiceSec(d && VOICE_LEVELS.includes(d.level) ? d.level : null))
+      .catch(() => setVoiceSec(null));
+  }, [showSettings]);
+  const pickVoiceSec = (level: VoiceSecurity) => {
+    const before = voiceSec;
+    setVoiceSec(level);
+    fetch(hub() + '/v1/ultron/voice/security', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ level }),
+    })
+      .then((r) => r.ok || setVoiceSec(before))
+      .catch(() => setVoiceSec(before));
+  };
   const toggleAdhd = (on: boolean) => {
     setAdhd(on);
     fetch(hub() + '/v1/ultron/accessibility', {
@@ -1462,7 +1486,7 @@ export function UltronPage() {
       if (settingsRef.current.wakeWord) {
         // ponytail: fuzzy list of how speech-to-text tends to mishear "Ultron".
         // Korean has no \b around Hangul, so "울트론" is matched without it.
-        const WAKE = new RegExp(`(?:\\b(?:ultron|ultrons|ultran|altron|alltron|all tron|ul tron|ultra on)\\b|${KOREAN_WAKE})`, 'i');
+        const WAKE = new RegExp(`(?:\\b(?:ultron|ultrons|ultran|altron|alltron|all tron|ul tron|ultra on)\\b|${koreanWake(settingsRef.current.koWake)})`, 'i');
         // Only the first question needs the wake word; follow-ups within
         // FOLLOW_UP_MS of Ultron finishing a reply are heard directly.
         const awake = Date.now() < awakeRef.current;
@@ -1841,7 +1865,7 @@ export function UltronPage() {
     idle: t('Standby'),
     listening:
       settings.wakeWord && now.getTime() >= awakeUntil
-        ? t('Listening for “Ultron”')
+        ? t('Listening for “{name}”', { name: wakeName })
         : settings.wakeWord
           ? t('Listening · follow-up {n}s', { n: Math.max(0, Math.ceil((awakeUntil - now.getTime()) / 1000)) })
           : t('Listening'),
@@ -2032,7 +2056,7 @@ export function UltronPage() {
           </button>
           <div className="jv-body" inert={folded.log}>
           <div ref={logRef} className="jv-log-body" aria-live="polite">
-            {!log.some((l) => l.role !== 'system') && <p className="jv-hint">{t(transcriptStandbyHint(!!settings.autoListen, !!settings.wakeWord))}</p>}
+            {!log.some((l) => l.role !== 'system') && <p className="jv-hint">{t(transcriptStandbyHint(!!settings.autoListen, !!settings.wakeWord), { name: wakeName })}</p>}
             {log.map((l, i) => (l.role !== 'system' || isIgnoredNote(l.text)) && (
               <p key={i} className={`jv-line jv-${l.role}`}>
                 <b>{t(l.role === 'user' ? 'You' : l.role === 'ultron' ? 'Ultron' : 'System')}</b>
@@ -2612,8 +2636,17 @@ export function UltronPage() {
             </label>
             <label className="jv-check">
               <input type="checkbox" checked={settings.wakeWord} onChange={(e) => update({ wakeWord: e.target.checked })} />
-              {t('Say “Ultron” to start (follow-ups within 30 s don’t need it)')}
+              {t('Say “{name}” to start (follow-ups within 30 s don’t need it)', { name: wakeName })}
             </label>
+            {/^ko/.test(settings.lang) && (
+              <label>
+                {t('Wake word')}
+                <select value={settings.koWake ?? 'jini'} onChange={(e) => update({ koWake: e.target.value as KoWake })}>
+                  <option value="jini">지니야</option>
+                  <option value="ultron">울트론</option>
+                </select>
+              </label>
+            )}
 
             <fieldset>
               <legend>{t('Your voice')}</legend>
@@ -2631,6 +2664,27 @@ export function UltronPage() {
               >
                 {t('Reset my voice and start fresh')}
               </button>
+              {voiceSec && (
+                <>
+                  <label>
+                    {t('Voice security')}
+                    <select value={voiceSec} onChange={(e) => pickVoiceSec(e.target.value as VoiceSecurity)}>
+                      <option value="off">{t('Off: no voice check (fastest)')}</option>
+                      <option value="risky">{t('Important steps only: check my voice before closing, sending, files or power')}</option>
+                      <option value="always">{t('Always: answer only my voice')}</option>
+                    </select>
+                  </label>
+                  <p className="jv-hint">
+                    {t(
+                      voiceSec === 'off'
+                        ? 'Off: anyone near the mic, not only you, can talk to Ultron and say yes to an action.'
+                        : voiceSec === 'risky'
+                          ? 'A yes to closing, sending, files or power must sound like you; a very short “yes” may need saying again. Needs your voice recorded.'
+                          : 'Every sentence is checked against your voice first, which takes a moment, and other voices are ignored. Needs your voice recorded.',
+                    )}
+                  </p>
+                </>
+              )}
             </fieldset>
             <fieldset>
               <legend>{t('Owner lock')}</legend>
@@ -3126,3 +3180,6 @@ function usesOmniRoute(h: { provider: string | null } | null): boolean {
 function hasLocalModel(h: { mode: string; local_model: string | null } | null): boolean {
   return !h || h.mode === 'none' || !!h.local_model;
 }
+
+type VoiceSecurity = 'off' | 'risky' | 'always';
+const VOICE_LEVELS: VoiceSecurity[] = ['off', 'risky', 'always'];

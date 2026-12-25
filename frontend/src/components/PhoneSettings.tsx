@@ -221,6 +221,9 @@ export function PhoneSettings(p: Props) {
             <Card>
               <Switch name="Say “Ultron” to start" now="Follow-ups within 30 seconds don’t need it" on={s.wakeWord} onFlip={(on) => update({ wakeWord: on })} />
             </Card>
+            {/^ko/.test(s.lang) && (
+              <Pick name="Wake word" now={s.koWake ?? 'jini'} from={[['jini', '지니야'], ['ultron', '울트론']]} onPick={(v) => update({ koWake: v })} />
+            )}
           </>
         )}
 

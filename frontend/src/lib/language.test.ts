@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHindi, isKorean, isKoreanNewChat, isKoreanStop, KOREAN_WAKE, replyIn, koreanServerError, wakeOnlyReply } from './language';
+import { isHindi, isKorean, isKoreanNewChat, isKoreanStop, KOREAN_WAKE, replyIn, koreanServerError, koreanWake, wakeOnlyReply } from './language';
 
 describe('isHindi (which voice reads it)', () => {
   it.each(['आज मौसम अच्छा है', 'YouTube Music खोल दिया, sir', 'नमस्ते'])('Hindi: %s', (t) => expect(isHindi(t)).toBe(true));
@@ -66,5 +66,22 @@ describe('Korean server errors and the wake-only reply', () => {
   });
   it.each(['얼트롬 내 말 들려?', '네 올초론.'])('hears the wake word in: %s', (said) => {
     expect(new RegExp(KOREAN_WAKE).test(said)).toBe(true);
+  });
+});
+
+describe('the Korean wake word', () => {
+  it('defaults to 지니야 and its spoken forms', () => {
+    const wake = new RegExp(koreanWake(undefined));
+    for (const said of ['지니야 유튜브 열어줘', '지니, 날씨 어때', '헤이 지니 음악 틀어', '진이야 안녕']) expect(wake.test(said)).toBe(true);
+    expect(wake.test('울트론 안녕')).toBe(false);
+  });
+  it('can still be 울트론', () => {
+    expect(new RegExp(koreanWake('ultron')).test('울트론 안녕')).toBe(true);
+  });
+  it('strips 지니야 before the request', () => {
+    expect('지니야, 유튜브 열어줘'.replace(new RegExp(`^.*?${koreanWake('jini')}[,.!?]?\\s*`), '')).toBe('유튜브 열어줘');
+  });
+  it('stops with either name', () => {
+    expect(isKoreanStop('지니야 그만')).toBe(true);
   });
 });
