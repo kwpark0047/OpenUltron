@@ -561,6 +561,8 @@ export function UltronPage() {
     mic: { status: string; detail?: string };
   };
   const [brain, setBrain] = useState<Health | null>(null);
+  const brainRef = useRef<Health | null>(null); // read while answering: which fallbacks exist
+  brainRef.current = brain;
   useEffect(() => {
     const load = () =>
       fetch(hub() + '/v1/ultron/health', { headers: authHeaders() })
@@ -1161,13 +1163,17 @@ export function UltronPage() {
           ? [[`${hub()}/v1/chat/completions`, { ...body, model: LOCAL_MODEL }, authHeaders()]] // /omni is the PC's dev proxy only
           : s.model === LOCAL_MODEL
           ? [['/v1/chat/completions', body, authHeaders()]]
-          : [
+          : ([
               // reasoning_effort none: Nemotron otherwise "thinks" silently first
               // (~1.7s vs 0.6s to first word); every combo model accepts it.
-              ['/omni/v1/chat/completions', { ...body, model: import.meta.env.VITE_ULTRON_CLOUD_MODEL || 'ultron-free', reasoning_effort: 'none' }, {}],
+              // Only when the brain goes through OmniRoute: with a provider of its own
+              // (ULTRON_PROVIDER=nvidia) there is no OmniRoute and /omni answers 502.
+              usesOmniRoute(brainRef.current) && ['/omni/v1/chat/completions', { ...body, model: import.meta.env.VITE_ULTRON_CLOUD_MODEL || 'ultron-free', reasoning_effort: 'none' }, {}],
               // ponytail: local fallback only if the cloud fails before the first token.
-              ['/v1/chat/completions', { ...body, model: LOCAL_MODEL }, authHeaders()],
-            ];
+              // Only with a local model: without one the server sends this name to the
+              // cloud provider, which answers 404 (seen with NVIDIA).
+              hasLocalModel(brainRef.current) && ['/v1/chat/completions', { ...body, model: LOCAL_MODEL }, authHeaders()],
+            ].filter(Boolean) as Array<[string, object, HeadersInit]>);
 
       const alone = isSynced()
         ? []
@@ -1206,6 +1212,9 @@ export function UltronPage() {
       // The brain adds live data, Gmail, PC control, memory and reminders,
       // streamed so speech starts on the first sentence. If it fails before
       // answering, we fall back to plain streaming chat below.
+      // The brain's own failure sentence (already in the HUD's language). Said as the
+      // reply: the fallbacks below would only add a second, rawer error on top of it.
+      let brainSaid = '';
       if (s.model !== LOCAL_MODEL && isSynced()) {
         try {
           const r = await fetch(hub() + '/v1/ultron/reply/stream', {
@@ -1240,6 +1249,7 @@ export function UltronPage() {
             else if (ev.type === 'error') {
               orbBeat('errorAt');
               const detail: BrainErrorDetail | undefined = ev.detail;
+              brainSaid = detail?.message || '';
               setErrorReport({
                 message: detail?.message || 'Sorry, something went wrong there.',
                 cause: detail?.cause,
@@ -1273,6 +1283,7 @@ export function UltronPage() {
           pollRef.current?.(); // "vision mode" and similar commands show at once
         }
       }
+      if (!full && brainSaid) feed(brainSaid);
       for (const [url, req, headers] of full ? [] : routes) {
         try {
           for await (const { delta } of streamTokens(url, req, abort.signal, headers)) feed(/^ko/.test(s.lang) ? koreanServerError(delta) : delta);
@@ -3105,3 +3116,13 @@ const CSS = `
   .jv-scrim,.jv-drawer{animation:none}
 }
 `;
+
+/** The brain answers through OmniRoute (or the HUD doesn't know yet): /omni is worth a try. */
+function usesOmniRoute(h: { provider: string | null } | null): boolean {
+  return !h || !h.provider || h.provider === 'OmniRoute';
+}
+
+/** A local model is installed (or the HUD doesn't know yet): the local fallback can answer. */
+function hasLocalModel(h: { mode: string; local_model: string | null } | null): boolean {
+  return !h || h.mode === 'none' || !!h.local_model;
+}

@@ -2123,7 +2123,7 @@ def reply_events(
     if draft is not None:
         done = _approved(conv, draft, last)
         if done is not None:
-            yield done
+            yield in_korean(done) if language == "ko-KR" else done
             return
 
     quick = _instant(conv, last)
@@ -2390,7 +2390,10 @@ def reply_events(
         if conv in _DRAFTS:
             # Read the draft back from code, not the model: what the user
             # approves is exactly what would be sent (no paraphrased recipient).
-            yield (" " if shown else "") + _announce(_DRAFTS[conv])
+            said = _announce(_DRAFTS[conv])
+            yield (" " if shown else "") + (
+                in_korean(said) if language == "ko-KR" else said
+            )
             return
         if conv in _FINAL:
             yield (" " if shown else "") + _FINAL.pop(conv)
@@ -2646,6 +2649,100 @@ _KOREAN_BRAIN_MESSAGES: list[tuple[re.Pattern[str], str]] = [
         "죄송해요, 문제가 생겼어요. 자세한 내용은 오류 보고와 desktop-services.log에 있어요.",
     ),
 ]
+
+
+# The questions Ultron asks before a risky step, and its answers to yes or no, in
+# Korean for a HUD set to Korean. The action itself is held in English (what runs is
+# what was asked), only what is said changes.
+_ASK = "진행하려면 '네', 그만두려면 '취소'라고 말해 주세요."
+_KOREAN_CONFIRM: list[tuple[re.Pattern[str], str]] = [
+    (
+        re.compile(r"^I'd like to open (.+?) in the Ultron browser\. Say yes"),
+        "울트론 브라우저에서 {0}을(를) 열까요? 열려면 '네', 아니면 '취소'라고 말해 주세요.",
+    ),
+    (
+        re.compile(r"^I'd like to open (.+?)\. Say yes"),
+        "{0}을(를) 열까요? 열려면 '네', 아니면 '취소'라고 말해 주세요.",
+    ),
+    (
+        re.compile(r"^I'm about to close (.+?) \((\d+) process"),
+        "{0}을(를) 닫을까요? 저장하지 않은 작업은 사라질 수 있어요. " + _ASK,
+    ),
+    (
+        re.compile(
+            r"^I can delete (\d+) temp files older than a day, freeing about (\d+) MB"
+        ),
+        "하루 넘은 임시 파일 {0}개를 지워 약 {1}MB를 비울 수 있어요. " + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to (enable|disable) (.+?) starting with Windows"),
+        "Windows 시작 시 {1} 실행을 {0}할까요? " + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to (sleep|restart|shut down) the PC"),
+        "PC를 {0}할까요? 저장하지 않은 작업은 사라질 수 있어요. " + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to move (.+?) to (.+?)\. Say yes"),
+        "{0}을(를) {1}(으)로 옮길까요? " + _ASK,
+    ),
+    (
+        re.compile(r"^(.+?) is a program or script; opening it runs it"),
+        "{0}은(는) 프로그램이나 스크립트라서 열면 실행돼요. " + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to click “(.+?)” in (.+?)[.(]"),
+        "{1}에서 “{0}”을(를) 누를까요? 삭제, 전송, 구매, 설치 같은 일이 일어날 수 있어요. "
+        + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to drag “(.+?)”.*? onto “(.+?)”"),
+        "“{0}”을(를) “{1}” 위로 끌어다 놓을까요? 무언가 지워지거나 보내질 수 있어요. "
+        + _ASK,
+    ),
+    (
+        re.compile(r"^I'm about to press (\S+) in (.+?)\."),
+        "{1}에서 {0} 키를 누를까요? 무언가 닫히거나 보내질 수 있어요. " + _ASK,
+    ),
+    (
+        re.compile(
+            r"^Here's the draft to (.+?)\. Subject: (.*?)\. Message: ([\s\S]*?) Say send"
+        ),
+        "{0}에게 보낼 초안이에요. 제목: {1}. 내용: {2} 보내려면 '보내', 버리려면 "
+        "'취소'라고 말해 주세요.",
+    ),
+    (re.compile(r"^Okay, cancelled\.$"), "알겠어요, 취소했어요."),
+    (re.compile(r"^Okay, I've discarded that draft\.$"), "알겠어요, 초안을 버렸어요."),
+    (
+        re.compile(r"^Done\. Your email to (.+?) has been sent\.$"),
+        "다 됐어요. {0}에게 이메일을 보냈어요.",
+    ),
+    (re.compile(r"^That action is disabled\.$"), "그 작업은 꺼져 있어요."),
+]
+_KOREAN_WORDS = {
+    "enable": "켜기로",
+    "disable": "끄기로",
+    "sleep": "절전",
+    "restart": "다시 시작",
+    "shut down": "종료",
+    "you": "본인",
+}
+
+
+def in_korean(text: str) -> str:
+    """A confirmation question or its answer in Korean; other text as it is. A
+    question no pattern knows still ends in Korean, so the user knows what to say."""
+    for pattern, korean in _KOREAN_CONFIRM:
+        m = pattern.search(text)
+        if m:
+            out = korean
+            for i, g in enumerate(m.groups()):
+                out = out.replace("{" + str(i) + "}", _KOREAN_WORDS.get(g, g))
+            return out
+    tail = re.search(r"\s*Say yes to [^,]+, or cancel\.\s*$", text)
+    if tail:
+        return text[: tail.start()] + " " + _ASK
+    return text
 
 
 def korean_brain_message(message: str) -> str:

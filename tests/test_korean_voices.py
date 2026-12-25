@@ -156,3 +156,52 @@ def test_a_korean_hud_hears_the_failure_in_korean(monkeypatch):
     assert "키를 받아 주지 않았어요" in ko.text
     en = client.post("/v1/ultron/reply/stream", json=body)
     assert "didn't accept the key" in en.text
+
+
+def test_confirmations_are_asked_in_korean():
+    from ultron.server.ultron_brain import in_korean
+
+    ko = in_korean("I'd like to open www.youtube.com. Say yes to open it, or cancel.")
+    assert ko.startswith("www.youtube.com을(를) 열까요?") and "'취소'" in ko
+    assert "닫을까요" in in_korean(
+        "I'm about to close CalculatorApp (1 process). Unsaved work there may be "
+        "lost. Say yes to close it, or cancel."
+    )
+    assert "다시 시작할까요" in in_korean(
+        "I'm about to restart the PC. Unsaved work may be lost. Say yes to restart, "
+        "or cancel."
+    )
+    assert in_korean("Okay, cancelled.") == "알겠어요, 취소했어요."
+    # A question no pattern knows still ends with what to say, in Korean.
+    assert in_korean("Run the scan now. Say yes to run it, or cancel.").endswith(
+        "'취소'라고 말해 주세요."
+    )
+    assert in_korean("안녕하세요.") == "안녕하세요."
+
+
+def test_kkeojyeo_cancels_a_pending_action():
+    from ultron.server.ultron_brain import _NO, _YES
+
+    for said in ("꺼져줘", "꺼져", "됐어요", "필요 없어", "열지 마"):
+        assert _NO.match(said) and not _YES.match(said), said
+
+
+def test_a_pending_action_is_cancelled_in_korean(monkeypatch):
+    from ultron.server import ultron_brain as b
+
+    b._DRAFTS["t-ko"] = {
+        "ts": __import__("time").time(),
+        "kind": "pc",
+        "tool": "open_website",
+        "mod": "ultron.server.pc_control",
+        "say": "I'd like to open www.youtube.com. Say yes to open it, or cancel.",
+        "action": "open_website",
+        "args": {},
+    }
+    monkeypatch.setattr(b, "hud_listening", lambda: False)
+    out = list(
+        b.reply_events(
+            "t-ko", [{"role": "user", "content": "꺼져줘"}], language="ko-KR"
+        )
+    )
+    assert out == ["알겠어요, 취소했어요."]
