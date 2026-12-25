@@ -633,4 +633,12 @@ export const ko: Record<string, string> = {
   Light: '밝게',
   Dark: '어둡게',
   'Cloud Models': '클라우드 모델',
+  // 한국어 목소리 고르기·미리듣기
+  'Korean voice': '한국어 목소리',
+  Preview: '미리 듣기',
+  'Preview {name}': '{name} 미리 듣기',
+  Stop: '멈추기',
+  'Playing…': '재생 중…',
+  'Korean replies are read in this voice. The PC uses Microsoft Edge’s free natural voices; without the PC, the closest voice on this device.':
+    '한국어 답변을 이 목소리로 읽어요. PC에서는 Microsoft Edge의 무료 자연어 음성을 쓰고, PC가 없으면 이 기기에서 가장 비슷한 목소리를 써요.',
 };

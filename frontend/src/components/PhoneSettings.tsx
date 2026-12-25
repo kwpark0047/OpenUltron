@@ -9,6 +9,7 @@ import { OtherAi, PhoneLinkSettings } from './PhoneLink';
 import { GemmaStep, KeyStep, SETUP_CSS, useGemma } from './PhoneSetup';
 import { UpdateRow, type UpdateState } from './PhoneUpdate';
 import { setUiLang, t, uiLang, UI_LANGS, type UiLang } from '../lib/i18n';
+import { KO_VOICES, type KoVoiceId } from '../lib/koreanVoices';
 
 /**
  * Settings on the phone, laid out like Android's own: a short menu with the current value under
@@ -80,6 +81,8 @@ type Props = {
   onKey: (key: string) => Promise<boolean>;
   onSupport: () => void;
   updates: UpdateState;
+  onPreviewKo: (id: KoVoiceId) => void; // say a sample line in that Korean voice
+  previewing: KoVoiceId | null;
 };
 
 export function PhoneSettings(p: Props) {
@@ -192,6 +195,24 @@ export function PhoneSettings(p: Props) {
                   {p.pcVoices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select>
               </label>
+            )}
+            {s.lang === 'ko-KR' && (
+              <fieldset>
+                <legend>{t('Korean voice')}</legend>
+                <Card>
+                  {KO_VOICES.map((v) => (
+                    <div key={v.id} className="ps-row ps-ko">
+                      <label>
+                        <input type="radio" name="ko-voice" checked={s.koVoice === v.id} onChange={() => update({ koVoice: v.id })} />
+                        <span><b>{v.name}</b><small>{v.about}</small></span>
+                      </label>
+                      <button type="button" className="jv-reset" onClick={() => p.onPreviewKo(v.id)} aria-label={t('Preview {name}', { name: v.name })}>
+                        {p.previewing === v.id ? t('Playing…') : t('Preview')}
+                      </button>
+                    </div>
+                  ))}
+                </Card>
+              </fieldset>
             )}
             <label>
               <span>{t('Speaking speed')} <output>{s.rate.toFixed(2)}×</output></span>
@@ -402,6 +423,10 @@ const CSS = `
 .ps-card>*+*{border-top:1px solid var(--edge)}
 .jv-phone .jv-drawer .ps-row{display:flex;flex-direction:row;align-items:center;gap:18px;width:100%;min-height:72px;padding:12px 18px;border-width:0;background:none;color:var(--text);text-align:left;font:400 16px/1.35 "Geist Variable",sans-serif}
 .ps-card>.ps-row+.ps-row{border-top:1px solid var(--edge)!important}
+.jv-phone .jv-drawer .ps-ko label{flex:1;display:flex;flex-direction:row;align-items:center;gap:14px;cursor:pointer}
+.jv-phone .jv-drawer .ps-ko label span{display:flex;flex-direction:column;gap:2px}
+.jv-phone .jv-drawer .ps-ko input[type=radio]{width:22px;height:22px;accent-color:var(--acc)}
+.jv-phone .jv-drawer .ps-ko .jv-reset{flex:none;height:44px;padding:0 16px;margin:0}
 .ps-row:active{background:rgba(255,255,255,.07)}
 .ps-row:focus-visible{outline-offset:-3px}
 .ps-row>svg{flex:none;color:var(--muted)}.ps-row>svg:first-child{color:color-mix(in srgb,var(--acc) 62%,#fff)}

@@ -39,6 +39,20 @@ def is_hindi(text: str) -> bool:
     return hits >= 2 and hits >= 0.25 * len(words)
 
 
+# The six natural Korean voices the HUD offers (male 1-3, female 1-3): Edge voice,
+# pitch and pace, read without the metallic effect. Edge has three Korean voices, so
+# three presets are the same voices pitched and paced differently. The ids must match
+# frontend/src/lib/koreanVoices.ts.
+KOREAN_PRESETS: dict[str, tuple[str, str, str]] = {
+    "ko-m1": ("ko-KR-InJoonNeural", "+0Hz", "+0%"),
+    "ko-m2": ("ko-KR-HyunsuMultilingualNeural", "+0Hz", "+0%"),
+    "ko-m3": ("ko-KR-InJoonNeural", "-14Hz", "-8%"),
+    "ko-f1": ("ko-KR-SunHiNeural", "+0Hz", "+0%"),
+    "ko-f2": ("ko-KR-SunHiNeural", "+18Hz", "+6%"),
+    "ko-f3": ("ko-KR-SunHiNeural", "-10Hz", "-6%"),
+}
+
+
 def is_korean(text: str) -> bool:
     """Any Hangul letter: an English voice cannot read it at all."""
     return bool(re.search(languages.get("ko")["script"], text))
@@ -94,25 +108,37 @@ def warm() -> None:
     threading.Thread(target=load, name="ultron-voice-warm", daemon=True).start()
 
 
-def synth(text: str, voice: str | None = None) -> tuple[np.ndarray, int]:
-    """Text -> (mono float32 audio with the Ultron effect, sample rate). Needs internet (Edge TTS)."""
+def synth(
+    text: str, voice: str | None = None, preset: str | None = None
+) -> tuple[np.ndarray, int]:
+    """Text -> (mono float32 audio with the Ultron effect, sample rate). Needs internet (Edge TTS).
+
+    preset: one of KOREAN_PRESETS, a natural Korean voice with no effect, used for text
+    with Korean in it (anything else keeps the Ultron voice).
+    """
     import edge_tts
     import soundfile as sf
+
+    natural = preset in KOREAN_PRESETS and is_korean(text) and not is_hindi(text)
+    if natural:
+        name, pitch, rate = KOREAN_PRESETS[preset]
+    else:
+        name, pitch, rate = voice_for(text, voice), PITCH, RATE
 
     async def grab() -> bytes:
         buf = b""
         async for chunk in edge_tts.Communicate(
             text,
-            voice_for(text, voice),
-            rate=RATE,
-            pitch=PITCH,
+            name,
+            rate=rate,
+            pitch=pitch,
         ).stream():
             if chunk["type"] == "audio":
                 buf += chunk["data"]
         return buf
 
     data, sr = sf.read(io.BytesIO(asyncio.run(grab())), dtype="float32")
-    return fx(data, sr), sr
+    return fx(data, sr, 0 if natural else None), sr
 
 
 def wav_bytes(

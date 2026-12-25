@@ -32,6 +32,7 @@ import { OrbParams, demoFrame, resolveOrbState, splitStatusFrames, type BrainErr
 import { ErrorReportPanel } from '../components/ErrorReportPanel';
 import type { ErrorReportInput } from '../lib/errorReport';
 import { setUiLang, t, uiLang, UI_LANGS, type UiLang } from '../lib/i18n';
+import { browserKoVoice, DEFAULT_KO_VOICE, KO_SAMPLE, KO_VOICES, koVoice, type KoVoiceId } from '../lib/koreanVoices';
 
 /**
  * Ultron voice mode — a holographic HUD around a reactive core.
@@ -82,6 +83,7 @@ export type Settings = {
   engine: 'ultron' | 'browser' | 'kokoro';
   browserVoice: string; // '' = best British voice available
   kokoroVoice: string;
+  koVoice: KoVoiceId; // which of the six natural voices reads Korean
   rate: number;
   model: 'ultron-free' | 'qwen3.5:2b';
   replyStyle: 'short' | 'detailed';
@@ -103,6 +105,7 @@ const DEFAULTS: Settings = {
   engine: 'ultron',
   browserVoice: '',
   kokoroVoice: 'bm_george',
+  koVoice: DEFAULT_KO_VOICE,
   rate: 1.05,
   model: 'ultron-free',
   replyStyle: 'short',
@@ -255,11 +258,12 @@ async function* streamTokens(url: string, body: object, signal: AbortSignal, hea
 }
 
 /** Ultron's voice from the local server (deep neural voice + metallic effect). */
-async function ultronSpeech(text: string, signal?: AbortSignal): Promise<Blob> {
+async function ultronSpeech(text: string, signal?: AbortSignal, koVoice?: KoVoiceId): Promise<Blob> {
   const r = await fetch(hub() + '/v1/ultron/speak', {
     method: 'POST',
     headers: authHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ text: text.slice(0, 1500) }),
+    // koVoice: Korean is read by the chosen natural Korean voice, not the metallic one.
+    body: JSON.stringify({ text: text.slice(0, 1500), ...(koVoice ? { voice: koVoice } : {}) }),
     signal,
   });
   if (!r.ok) throw new Error(`voice ${r.status}`);
@@ -973,20 +977,23 @@ export function UltronPage() {
   }, []);
 
   const playBrowser = useCallback(
-    (text: string, runId: number) =>
+    (text: string, runId: number, koId?: KoVoiceId) =>
       new Promise<void>((resolve) => {
         if (runId !== runIdRef.current) return resolve();
         const s = settingsRef.current;
         // Hindi and Korean need their own voice: an English one mangles them
         const hindi = isHindi(text);
         const own = hindi ? 'hi-IN' : isKorean(text) ? 'ko-KR' : '';
+        const ko = own === 'ko-KR' ? koVoice(koId ?? s.koVoice) : null;
         // Android's WebView has no speechSynthesis: the phone's own voice instead.
-        if (onPhone()) return void speakNative(text, own || s.lang, isMaleVoice(s.kokoroVoice), s.rate).catch(() => undefined).then(resolve);
+        if (onPhone())
+          return void speakNative(text, own || s.lang, ko ? ko.male : isMaleVoice(s.kokoroVoice), s.rate * (ko?.rate ?? 1)).catch(() => undefined).then(resolve);
         const u = new SpeechSynthesisUtterance(text);
-        const v = own ? pickVoiceFor(own) : pickBrowserVoice(s.browserVoice);
+        const v = ko ? browserKoVoice(ko.id, speechSynthesis.getVoices()) : own ? pickVoiceFor(own) : pickBrowserVoice(s.browserVoice);
         if (v) u.voice = v;
         if (own) u.lang = own;
-        u.rate = s.rate;
+        u.rate = s.rate * (ko?.rate ?? 1);
+        if (ko) u.pitch = ko.pitch;
         u.onend = u.onerror = () => resolve();
         speechSynthesis.speak(u);
       }),
@@ -1096,12 +1103,15 @@ export function UltronPage() {
       const speak = (sentence: string) => {
         const clean = cleanForSpeech(sentence, s.creator);
         if (!/[a-z0-9\u0900-\u097f\uac00-\ud7a3]/i.test(clean)) return; // Hindi- and Korean-only sentences are speech too
+        // Korean goes to the chosen natural Korean voice on the PC: Kokoro has none.
         const audio =
-          engine === 'kokoro'
-            ? synthesizeSpeech(clean, { voiceId: s.kokoroVoice, speed: s.rate, signal: abort.signal }).catch(() => null)
-            : engine === 'ultron'
-              ? ultronSpeech(clean, abort.signal).catch(() => null)
-              : null;
+          engine !== 'browser' && isKorean(clean)
+            ? ultronSpeech(clean, abort.signal, s.koVoice).catch(() => null)
+            : engine === 'kokoro'
+              ? synthesizeSpeech(clean, { voiceId: s.kokoroVoice, speed: s.rate, signal: abort.signal }).catch(() => null)
+              : engine === 'ultron'
+                ? ultronSpeech(clean, abort.signal).catch(() => null)
+                : null;
         playing = playing.then(async () => {
           if (runId !== runIdRef.current) return;
           const blob = await audio;
@@ -1307,6 +1317,28 @@ export function UltronPage() {
     [go, orbBeat, playBrowser, playKokoro, resume, say],
   );
 
+  /** Settings: say a short line in one of the Korean voices, so you can hear it before you pick it. */
+  const [previewing, setPreviewing] = useState<KoVoiceId | null>(null);
+  const previewKo = useCallback(
+    async (id: KoVoiceId) => {
+      interrupt();
+      const runId = ++runIdRef.current;
+      setPreviewing(id);
+      spokenRef.current = KO_SAMPLE;
+      go('speaking');
+      // The PC's voice when it answers, the browser's or the phone's own otherwise.
+      const blob = isSynced() && settingsRef.current.engine !== 'browser' ? await ultronSpeech(KO_SAMPLE, undefined, id).catch(() => null) : null;
+      if (runId === runIdRef.current) {
+        if (blob) await playKokoro(blob, runId);
+        else await playBrowser(KO_SAMPLE, runId, id);
+      }
+      markSpoke();
+      setPreviewing((now) => (now === id ? null : now));
+      if (runId === runIdRef.current) resume();
+    },
+    [go, interrupt, playBrowser, playKokoro, resume],
+  );
+
   /** Speak a server event (fired reminder, morning brief) without asking the model. */
   const announce = useCallback(
     async (text: string) => {
@@ -1319,8 +1351,8 @@ export function UltronPage() {
       for (const part of shown.match(/[^.!?…।]+[.!?…।]*\s*/g) || [shown]) {
         if (runId !== runIdRef.current) return;
         if (s.engine !== 'browser') {
-          const blob = await (s.engine === 'ultron'
-            ? ultronSpeech(part)
+          const blob = await (s.engine === 'ultron' || isKorean(part)
+            ? ultronSpeech(part, undefined, isKorean(part) ? s.koVoice : undefined)
             : synthesizeSpeech(part, { voiceId: s.kokoroVoice, speed: s.rate })).catch(() => null);
           if (blob) await playKokoro(blob, runId);
           else await playBrowser(part, runId);
@@ -2346,6 +2378,8 @@ export function UltronPage() {
           onKey={addKey}
           onSupport={() => (setShowSettings(false), setSupport(true))}
           updates={updates}
+          onPreviewKo={(id) => void previewKo(id)}
+          previewing={previewing}
         />
       )}
       {showSettings && !onPhone() && (
@@ -2469,6 +2503,27 @@ export function UltronPage() {
                   ))}
                 </select>
               </label>
+            )}
+
+            {settings.lang === 'ko-KR' && (
+              <fieldset className="jv-ko-voices">
+                <legend>{t('Korean voice')}</legend>
+                {KO_VOICES.map((v) => (
+                  <div key={v.id} className="jv-ko-voice">
+                    <label>
+                      <input type="radio" name="ko-voice" checked={settings.koVoice === v.id} onChange={() => update({ koVoice: v.id })} />
+                      <span>
+                        <b>{v.name}</b>
+                        <small>{v.about}</small>
+                      </span>
+                    </label>
+                    <button type="button" className="jv-reset" onClick={() => (previewing === v.id ? (interrupt(), setPreviewing(null), resume()) : void previewKo(v.id))} aria-label={t('Preview {name}', { name: v.name })}>
+                      {previewing === v.id ? t('Stop') : t('Preview')}
+                    </button>
+                  </div>
+                ))}
+                <p className="jv-hint">{t('Korean replies are read in this voice. The PC uses Microsoft Edge’s free natural voices; without the PC, the closest voice on this device.')}</p>
+              </fieldset>
             )}
 
             <label>
@@ -2958,6 +3013,12 @@ const CSS = `
 .jv-swatches button{width:44px;height:44px;border-radius:50%;border:2px solid transparent;background:var(--sw);cursor:pointer;box-shadow:0 0 12px color-mix(in srgb,var(--sw) 50%,transparent)}
 .jv-swatches button.on{border-color:#fff}
 .jv-reset{height:44px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}
+.jv-ko-voices .jv-ko-voice{display:flex;align-items:center;gap:10px}
+.jv-ko-voices .jv-ko-voice label{flex:1;flex-direction:row;align-items:center;gap:10px;cursor:pointer}
+.jv-ko-voices .jv-ko-voice label span{display:flex;flex-direction:column;gap:2px}
+.jv-ko-voices .jv-ko-voice b{font-weight:500;color:var(--text)}
+.jv-ko-voices .jv-ko-voice small{font-size:12px}
+.jv-ko-voices .jv-ko-voice .jv-reset{height:36px;padding:0 14px;flex:none}
 .jv-reset:hover{color:var(--text);border-color:var(--acc)}
 .jv-tour-scrim{justify-content:center;align-items:center;z-index:20;background:rgba(0,0,0,.6)}
 .jv-tour{width:min(560px,calc(100% - 32px));max-height:calc(100% - 48px);overflow-y:auto;gap:12px;padding:24px 28px;font-size:15px;line-height:1.55;color:var(--text)}
