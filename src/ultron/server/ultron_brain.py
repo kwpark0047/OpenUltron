@@ -1781,7 +1781,9 @@ _INSTANT: list[tuple[re.Pattern[str], Any]] = [
             "sentinel_mode",
             {
                 # the look named last wins ("오브에서 요정으로"); "요정 꺼" means the orb
-                "on": max(m.group(0).rfind(w) for w in ("요정", "휴머노이드", "홀로그램"))
+                "on": max(
+                    m.group(0).rfind(w) for w in ("요정", "휴머노이드", "홀로그램")
+                )
                 > max(m.group(0).rfind(w) for w in ("오브", "구체", "원래"))
                 and not re.search(r"꺼|끄|그만", m.group(0))
             },

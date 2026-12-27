@@ -1,4 +1,7 @@
-"""The humanoid look is the 3D fairy now: English and Korean requests switch it, in the speaker's language."""
+"""The humanoid look is the 3D fairy now.
+
+English and Korean requests switch it, and the reply is in the speaker's language.
+"""
 
 import pytest
 
@@ -31,7 +34,9 @@ def test_short_requests_switch_the_look_at_once(looks, said, look, reply):
     assert looks.look() == look
 
 
-@pytest.mark.parametrize("said", ["요정이 뭐야?", "요정 이야기 찾아줘", "오브젝트 보여줘", "what is a fairy"])
+@pytest.mark.parametrize(
+    "said", ["요정이 뭐야?", "요정 이야기 찾아줘", "오브젝트 보여줘", "what is a fairy"]
+)
 def test_questions_about_it_go_to_the_model(looks, said):
     assert ultron_brain._instant("f", said) is None
     assert looks.look() == "orb"
