@@ -106,3 +106,35 @@ def test_an_empty_brain_model_line_falls_back_to_the_cloud_model():
         check=True,
     ).stdout.split()
     assert out[-1] == "combo-x"
+
+
+def test_nvidia_is_told_not_to_think_first(monkeypatch):
+    """Nemotron on NVIDIA thinks by default; reasoning_effort means nothing to it."""
+    sent = {}
+
+    def fake_stream(method, url, **kw):
+        sent.update(kw["json"])
+        raise b.httpx.ConnectError("stop here")
+
+    monkeypatch.setattr(b.httpx, "stream", fake_stream)
+    monkeypatch.setattr(b, "_local_stream", lambda *a, **k: iter(()), raising=False)
+    monkeypatch.setenv("ULTRON_PROVIDER", "nvidia")
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key")
+    monkeypatch.delenv("ULTRON_BRAIN_EFFORT", raising=False)
+    for effort, thinking in ((None, False), ("low", True)):
+        sent.clear()
+        try:
+            hi = [{"role": "user", "content": "hi"}]
+            list(b._chat_stream(hi, False, effort=effort))
+        except Exception:
+            pass
+        assert "reasoning_effort" not in sent
+        assert sent["chat_template_kwargs"]["enable_thinking"] is thinking
+
+
+def test_other_providers_get_no_nvidia_fields():
+    assert b._thinking("https://api.openai.com/v1/chat/completions", None) == {}
+    nvidia = "https://integrate.api.nvidia.com/v1/chat/completions"
+    assert b._thinking(nvidia, None) == {
+        "chat_template_kwargs": {"enable_thinking": False}
+    }

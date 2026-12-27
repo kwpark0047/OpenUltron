@@ -2348,7 +2348,7 @@ export function UltronPage() {
             <dd title={stats?.model}>{stats?.model ? stats.model.split('/').pop() : settings.model === 'ultron-free' ? 'Cloud · auto-fallback' : 'Local only'}</dd>
             {stats?.gpu && <><dt>{t('Graphics')}</dt><dd>{stats.gpu.name}</dd></>}
             <dt>{t('Speed')}</dt>
-            <dd>{!stats ? 'connecting…' : stats.reply_ms ? `${(stats.reply_ms / 1000).toFixed(1)} s to first word` : 'no reply yet'}</dd>
+            <dd>{!stats ? t('connecting…') : stats.reply_ms ? t('{s} s to first word', { s: (stats.reply_ms / 1000).toFixed(1) }) : t('no reply yet')}</dd>
             <dt>{t('Ears')}</dt>
             <dd>{settings.ears === 'browser' ? `Browser · ${settings.lang}` : 'Whisper · local'}</dd>
             <dt>{t('Voice')}</dt>

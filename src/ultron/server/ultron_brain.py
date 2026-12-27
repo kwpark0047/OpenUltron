@@ -882,6 +882,19 @@ def _local_stream(messages: list[dict[str, Any]]):
     return {"role": "assistant", "content": content}
 
 
+def _thinking(url: str, effort: str | None) -> dict[str, Any]:
+    """Fields that keep a provider's model from thinking silently before it answers.
+
+    NVIDIA's Nemotron thinks by default (chat_template_kwargs.enable_thinking is on,
+    up to 16k tokens) and ignores reasoning_effort, so every answer waited for it and
+    its thinking used up max_tokens. Off unless an effort was asked for; then short."""
+    if "integrate.api.nvidia.com" not in url:
+        return {}
+    if (effort or "none") == "none":
+        return {"chat_template_kwargs": {"enable_thinking": False}}
+    return {"chat_template_kwargs": {"enable_thinking": True, "reasoning_budget": 1024}}
+
+
 def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
     """One non-streamed completion: cloud combo first, local model as backup."""
     global _OMNIROUTE_DOWN_UNTIL
@@ -896,6 +909,7 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
     }
     if not headers:  # OmniRoute; providers differ on reasoning_effort, so only there
         body["reasoning_effort"] = "none"
+    body.update(_thinking(url, None))
     if tools:
         body["tools"] = _tools()
     try:
@@ -1025,7 +1039,7 @@ def _chat_stream(  # -> Generator[str, None, dict]
         "tools": _tools(own_browser),
     }
     if headers:  # a provider directly: some reject reasoning_effort
-        body.pop("reasoning_effort")
+        body.update(_thinking(url, body.pop("reasoning_effort")))
         # OpenAI's GPT-6 and Claude's new models refuse a temperature
         if "api.openai.com" in url or "api.anthropic.com" in url:
             body.pop("temperature")
@@ -2527,6 +2541,7 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
         from ultron.server import assistant_tools
 
         said = ""  # each sentence is remembered as soon as it's complete
+        began, first, tools = time.monotonic(), 0.0, 0  # for the timing line below
         if _unverified_spoken_reply(req.conversation_id, req.spoken, req.messages):
             yield _UNVERIFIED
             return
@@ -2557,13 +2572,17 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
             lang = {"language": req.reply_language} if req.reply_language else {}
             for item in reply_events(req.conversation_id, messages, **lang):
                 if isinstance(item, str):
+                    first = first or time.monotonic() - began
                     said += item
                     if re.search(r"[.!?।]\s*$", said):
                         assistant_tools.remember_said(said)
                         said = ""
                     yield item
-                elif req.events:
-                    yield event_frame(item)
+                else:
+                    if item.get("type") == "tool" and item.get("phase") == "start":
+                        tools += 1
+                    if req.events:
+                        yield event_frame(item)
         except Exception as exc:
             logger.warning("Ultron stream failed: %s", exc)
             detail = _explain_brain_error(exc)
@@ -2574,6 +2593,14 @@ def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
             yield f" {detail['message']}"
         finally:
             assistant_tools.remember_said(said)
+            # Which step is slow: the brain's first words, or tools after them.
+            logger.warning(
+                "Reply timing: first words after %.1f s, done after %.1f s, %d tool step(s), model %s",
+                first,
+                time.monotonic() - began,
+                tools,
+                _BRAIN.get("model") or "?",
+            )
 
     return StreamingResponse(
         body(),

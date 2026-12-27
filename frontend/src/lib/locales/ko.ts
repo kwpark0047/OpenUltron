@@ -1011,4 +1011,7 @@ export const ko: Record<string, string> = {
   'For developers with an existing Google Cloud project. Enable the Gmail API and create a Desktop OAuth client at': 'Google Cloud 프로젝트가 있는 개발자용이에요. Gmail API를 켜고 데스크톱 OAuth 클라이언트를 다음에서 만드세요:',
   'Google Cloud Credentials →': 'Google Cloud 인증 정보 →',
   'then paste the Client ID and Client Secret below.': '그다음 Client ID와 Client Secret을 아래에 붙여 넣으세요.',
+  'connecting…': '연결하는 중…',
+  '{s} s to first word': '첫 단어까지 {s}초',
+  'no reply yet': '아직 답변 없음',
 };
