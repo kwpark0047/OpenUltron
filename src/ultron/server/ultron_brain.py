@@ -1771,11 +1771,28 @@ _INSTANT: list[tuple[re.Pattern[str], Any]] = [
         lambda m: ("read_screen", {"question": "What is on this screen?"}),
     ),
     (
-        # Any short request naming the humanoid look ("change to humanoid", "humanoid version please",
+        # The same in Korean ("요정으로 바꿔줘", "오브로 돌아가", "요정 꺼"); questions go to the model.
+        re.compile(
+            r"(?!.*(뭐|왜|어떻게|무슨|알려|설명|찾아|검색|\?))"
+            r"(?=.*(요정|휴머노이드|홀로그램|오브(?!젝)|구체|원래 ?모습))"
+            r"(?=.*(바꿔|바꾸|변신|변해|보여|돌아가|돌아와|모드|꺼|켜|해 ?줘)).{1,30}",
+        ),
+        lambda m: (
+            "sentinel_mode",
+            {
+                # the look named last wins ("오브에서 요정으로"); "요정 꺼" means the orb
+                "on": max(m.group(0).rfind(w) for w in ("요정", "휴머노이드", "홀로그램"))
+                > max(m.group(0).rfind(w) for w in ("오브", "구체", "원래"))
+                and not re.search(r"꺼|끄|그만", m.group(0))
+            },
+        ),
+    ),
+    (
+        # Any short request naming the humanoid look, the fairy now ("change to humanoid", "fairy mode",
         # "turn off sentinel", "back to the orb"); questions about it go to the model.
         re.compile(
             r"(?!.*\b(what|why|how|who|when|is|are|does|do|can|explain|tell me about)\b)"
-            r"(?=.*\b(sentinel|humanoid|hologram|human (form|version|mode|look|avatar)|orb)\b).{0,70}",
+            r"(?=.*\b(sentinel|humanoid|hologram|fairy|human (form|version|mode|look|avatar)|orb)\b).{0,70}",
             re.I,
         ),
         lambda m: (

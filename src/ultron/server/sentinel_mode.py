@@ -1,4 +1,4 @@
-"""Ultron's look: the orb, or the humanoid 3D hologram (Sentinel mode).
+"""Ultron's look: the orb, or the 3D fairy (still called humanoid / Sentinel mode here).
 
 The choice is saved here; the Ultron window reads it and draws the hologram in place of
 the orb. The desktop app reports its voice state so the hologram also reacts to
@@ -8,6 +8,7 @@ wake-word conversations.
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Any
 
@@ -19,9 +20,9 @@ TOOLS = [
         "function": {
             "name": "sentinel_mode",
             "description": (
-                "Switch Ultron's look between the humanoid 3D hologram (Sentinel "
-                "mode; also called humanoid, human version, hologram, avatar) and "
-                "the usual orb. on=true shows the humanoid, on=false the orb."
+                "Switch Ultron's look between the 3D fairy (also called fairy, "
+                "요정, humanoid, Sentinel mode, hologram, avatar) and the usual orb "
+                "(오브). on=true shows the fairy, on=false the orb."
             ),
             "parameters": {
                 "type": "object",
@@ -71,4 +72,6 @@ def presence() -> dict[str, Any]:
 def run(name: str, args: dict[str, Any], said: str) -> str:
     on = args.get("on") is not False
     set_look("humanoid" if on else "orb")
-    return "Switching to my humanoid form." if on else "Back to the orb."
+    if re.search(r"[가-힣]", said or ""):
+        return "요정 모습으로 바꿀게요." if on else "오브 모습으로 돌아갈게요."
+    return "Switching to my fairy form." if on else "Back to the orb."

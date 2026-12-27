@@ -46,7 +46,7 @@ type LookId = Settings['orb'] | 'humanoid';
 const LOOKS: [LookId, string, string][] = [
   ['neural', 'Neural orb', 'The red orb that reacts to everything. Ultron’s own'],
   ['classic', 'Web orb', 'A glowing web. Lighter, for older phones'],
-  ['humanoid', 'Humanoid', 'The hologram, full screen'],
+  ['humanoid', 'Fairy', 'The 3D fairy, full screen'],
 ];
 const lookOf = (s: Settings): LookId => (s.look === 'humanoid' ? 'humanoid' : s.orb);
 const HELP: [title: string, text: string, say?: string][] = [
@@ -55,7 +55,7 @@ const HELP: [title: string, text: string, say?: string][] = [
   ['Show it something', 'Tap the camera, point it at a menu, a plant or a page, and ask.', 'Translate this'],
   ['Let it use your apps', 'Tap the crosshair and say the task. Pilot asks before it posts, sends, buys or deletes, and STOP ends it.', 'Open the calculator and work out 5 plus 4'],
   ['Memory', 'It keeps what you tell it on this phone.', 'Remember that I park on level 3'],
-  ['Change the look', 'Tap the figure at the top, or say it.', 'Humanoid mode'],
+  ['Change the look', 'Tap the figure at the top, or say it.', 'Fairy mode'],
   ['With your PC', 'When it’s linked, your PC gets the commands. Add “on my phone” to do them here.', 'Set an alarm for 7 on my phone'],
 ];
 
@@ -260,7 +260,7 @@ export function PhoneSettings(p: Props) {
                 ))}
               </Card>
             </fieldset>
-            <p className="jv-hint">{t('Ultron opens with this one. Say “humanoid mode” or “orb mode”, or tap the figure at the top, to change it for now.')}</p>
+            <p className="jv-hint">{t('Ultron opens with this one. Say “fairy mode” or “orb mode”, or tap the figure at the top, to change it for now.')}</p>
             <fieldset>
               <legend>{t('Colour')} <output>{p.accents[s.accent].label}</output></legend>
               <div className="jv-swatches">

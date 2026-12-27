@@ -212,8 +212,24 @@ export function cameraCommand(said: string, now: Cam): Cam | 'on' | 'off' | null
   return /^((open|start|turn on) (vision|camera)|vision)$/.test(s) ? 'on' : null;
 }
 
-/** "switch to humanoid", "can you change to your human form", "back to the orb": which look, or null. */
+// Korean: "요정으로 바꿔줘", "요정 모드", "구체로 돌아가", "휴머노이드 꺼". The fairy is still called 'humanoid' in code.
+const KO_FIGURE = /(요정|휴머노이드|캐릭터|홀로그램)/;
+const KO_ORB = /(구체|오브(?!젝)|원래\s*모습|공\s*모양)/;
+const KO_DO = /(바꿔|바꾸|변신|변해|보여|돌아가|돌아와|모드|나와|꺼|켜|해\s*줘|해\s*주세요|할래)/;
+const KO_ASK = /(뭐|왜|어떻게|무슨|누구|언제|알려|설명|찾아|검색|\?|있어|있나|인가|이야|니$|까$)/;
+function koreanLook(said: string): 'orb' | 'humanoid' | null {
+  const s = said.replace(/^\s*(지니야|울트론)[\s,]*/, '').trim();
+  if (s.length > 30 || KO_ASK.test(s) || !KO_DO.test(s)) return null;
+  const fig = KO_FIGURE.exec(s), orb = KO_ORB.exec(s);
+  if (!fig && !orb) return null;
+  if (fig && orb) return fig.index > orb.index ? 'humanoid' : 'orb'; // "구체에서 요정으로" -> the one named last
+  if (fig) return /꺼|끄|그만|닫/.test(s) ? 'orb' : 'humanoid';
+  return 'orb';
+}
+
+/** "switch to humanoid", "can you change to your human form", "fairy mode", "back to the orb": which look, or null. */
 export function lookCommand(said: string): 'orb' | 'humanoid' | null {
+  if (/[가-힣]/.test(said)) return koreanLook(said);
   const s = said
     .toLowerCase()
     .replace(/ऑर्ब|ओर्ब|और्ब|(ऑब|ओब|और|ऑफ)(?= मोड)/g, 'orb')
@@ -222,7 +238,7 @@ export function lookCommand(said: string): 'orb' | 'humanoid' | null {
     .replace(/[^a-z ]/g, ' ')
     .replace(/\b(orb|ob|humanoid)mode\b/g, '$1 mode')
     .replace(/\b(do|kar do|karo|kar|de do|ho jao|ban ?jao|jao|me|mein|main) *$/, '') // "orb mode kar do"
-    .replace(/\b(humanoids|hologram|sentinel|human (oid|void|id|form|version|mode|look|avatar)|(humanity|humane|human eyed|android) (mode|form|look))\b/g, 'humanoid')
+    .replace(/\b(humanoids|hologram|sentinel|fair(y|ies)|pixie|human (oid|void|id|form|version|mode|look|avatar)|(humanity|humane|human eyed|android) (mode|form|look))\b/g, 'humanoid')
     // Speech recognition writes "orb" as one of these. Only before "mode", where they mean nothing else.
     .replace(/\b(orbs|ob|o b|obi|obe|or|ore|oar|arb|orp|aub|aur|org|orbit|off|of|all|op|herb|web|ball) (mode|mod|mood|form|look)\b/g, 'orb')
     .replace(/\bback to (the )?(orbs|ob|o b|obe|arb|orp|orbit)\b/g, 'orb')
@@ -235,10 +251,14 @@ export function lookCommand(said: string): 'orb' | 'humanoid' | null {
 
 /** The AI answers with this when it understood a wish for another look that lookCommand missed. Now and then it copies our own words from the talk so far: they count too, or it would claim a switch that didn't happen. */
 export const askedLook = (reply: string): 'orb' | 'humanoid' | null => {
-  const m = reply.match(/\[look: ?(orb|humanoid)\]|^\W*(?:back to the (?:red |neural )?(orb)|switching to my (humanoid) form)\b/i);
-  return m ? ((m[1] ?? m[2] ?? m[3]).toLowerCase() as 'orb' | 'humanoid') : null;
+  const m = reply.match(/\[look: ?(orb|humanoid|fairy)\]|^\W*(?:back to the (?:red |neural )?(orb)|switching to my (humanoid|fairy) form)\b/i);
+  if (!m) return null;
+  return (m[1] ?? m[2] ?? m[3]).toLowerCase() === 'orb' ? 'orb' : 'humanoid';
 };
-export const LOOK_SAID = { orb: 'Back to the orb.', humanoid: 'Switching to my humanoid form.' };
+export const LOOK_SAID = { orb: 'Back to the orb.', humanoid: 'Switching to my fairy form.' };
+const LOOK_SAID_KO = { orb: '오브 모습으로 돌아갈게요.', humanoid: '요정 모습으로 바꿀게요.' };
+/** What Ultron says when the look changes, in the language it speaks. */
+export const lookSaid = (look: 'orb' | 'humanoid', lang?: string) => (lang === 'ko-KR' ? LOOK_SAID_KO : LOOK_SAID)[look];
 
 type Msg = { role: string; content: string };
 /** Standalone phone: put the camera picture into the last question (OpenAI image format). */

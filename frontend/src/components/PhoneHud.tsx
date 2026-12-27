@@ -1,7 +1,7 @@
 import { onBackButtonPress } from '@tauri-apps/api/app';
 import '@fontsource-variable/geist';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowUp, Camera, Crosshair, MessageSquareText, Mic, Orbit, PersonStanding, Settings2, Square, X } from 'lucide-react';
+import { ArrowUp, Camera, Crosshair, MessageSquareText, Mic, Orbit, Settings2, Sparkles, Square, X } from 'lucide-react';
 import { openKeyPage } from '../lib/brain';
 import { allowPilot } from '../lib/pilot';
 import { t, t as tr } from '../lib/i18n';
@@ -101,8 +101,8 @@ export function PhoneHud(p: {
           <b>{t('ULTRON')}</b>
           <span className={p.linked ? 'on' : ''}>{p.linked ? 'Linked to your PC' : 'Standalone'}</span>
         </div>
-        <button className="ph-ico" onClick={p.onLook} aria-label={p.look === 'orb' ? 'Show the humanoid' : 'Show the orb'}>
-          {p.look === 'orb' ? <PersonStanding size={22} /> : <Orbit size={22} />}
+        <button className="ph-ico" onClick={p.onLook} aria-label={p.look === 'orb' ? t('Show the fairy') : t('Show the orb')}>
+          {p.look === 'orb' ? <Sparkles size={22} /> : <Orbit size={22} />}
         </button>
         <button className="ph-ico" onClick={() => p.onSheet('chat')} aria-label={t('Chat and activity')}>
           <MessageSquareText size={22} />
