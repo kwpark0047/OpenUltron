@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { ResearchSearchTrace, TimeRange } from '../../types';
+import { t } from '../../lib/i18n';
 
 interface Props {
   traces: ResearchSearchTrace[];
@@ -192,7 +193,7 @@ export function ResearchTimeline({ traces, isLive, hasContent }: Props) {
           border: 'none',
           padding: 0,
         }}
-        title={expanded ? 'Collapse search trace' : 'Expand search trace'}
+        title={t(expanded ? 'Collapse search trace' : 'Expand search trace')}
       >
         <span>{summary}</span>
         <Chevron size={12} />

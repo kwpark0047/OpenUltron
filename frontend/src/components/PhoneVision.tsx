@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { isBlack, type Cam } from '../lib/phone';
 import { visionFrame } from './VisionMode';
+import { t } from '../lib/i18n';
 
 /**
  * The phone's camera screen: back, front, or both at once (one in a corner; tap it to
@@ -160,7 +161,7 @@ export function PhoneVision({ cam, onCam, onExit, onAsk }: { cam: Cam; onCam: (c
   const cls = (s: Side) => `pv-cam pv-${s} ${cam === 'both' ? (big === s ? '' : 'pv-small') : cam === s ? '' : 'pv-off'}`;
 
   return (
-    <div className="pv" role="region" aria-label="Camera">
+    <div className="pv" role="region" aria-label={t('Camera')}>
       <style>{CAM_CSS}</style>
       {(['back', 'front'] as const).map((s) => (
         <video
@@ -175,8 +176,8 @@ export function PhoneVision({ cam, onCam, onExit, onAsk }: { cam: Cam; onCam: (c
       ))}
       <div className="pv-frame" aria-hidden><i /><i /><i /><i /></div>
       <header className="pv-top">
-        <button className="ph-ico" onClick={onExit} aria-label="Close the camera"><X size={24} /></button>
-        <div className="ph-tabs" role="group" aria-label="Which camera">
+        <button className="ph-ico" onClick={onExit} aria-label={t('Close the camera')}><X size={24} /></button>
+        <div className="ph-tabs" role="group" aria-label={t('Which camera')}>
           {(['back', 'front', 'both'] as const).map((c) => (
             <button key={c} aria-pressed={cam === c} onClick={() => pick(c)}>{{ back: 'Back', front: 'Front', both: 'Both' }[c]}</button>
           ))}

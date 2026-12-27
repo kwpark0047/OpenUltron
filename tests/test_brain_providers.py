@@ -71,3 +71,70 @@ def test_paid_providers_that_refuse_a_temperature_never_get_one(monkeypatch):
         except b.httpx.ConnectError:
             pass
         assert sent["model"] and "temperature" not in sent
+
+
+def test_an_empty_model_means_the_provider_default(monkeypatch):
+    # "ULTRON_BRAIN_MODEL=" left empty in cloud-keys.env: NVIDIA answered 404 to "".
+    monkeypatch.setenv("ULTRON_PROVIDER", "nvidia")
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key")
+    assert b._endpoint("")[2] == b.PROVIDERS["nvidia"][2]
+    assert b._endpoint("  ")[2] == b.PROVIDERS["nvidia"][2]
+
+
+def test_an_empty_api_base_means_the_provider_url(monkeypatch):
+    monkeypatch.setenv("ULTRON_PROVIDER", "nvidia")
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key")
+    monkeypatch.setenv("ULTRON_API_BASE", "")
+    assert b._endpoint("m")[0] == f"{b.PROVIDERS['nvidia'][0]}/chat/completions"
+
+
+def test_an_empty_brain_model_line_falls_back_to_the_cloud_model():
+    import os
+    import subprocess
+    import sys
+
+    env = {**os.environ, "ULTRON_BRAIN_MODEL": " ", "ULTRON_CLOUD_MODEL": "combo-x"}
+    out = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from ultron.server import ultron_brain as b; print(b.BRAIN_MODEL)",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert out[-1] == "combo-x"
+
+
+def test_nvidia_is_told_not_to_think_first(monkeypatch):
+    """Nemotron on NVIDIA thinks by default; reasoning_effort means nothing to it."""
+    sent = {}
+
+    def fake_stream(method, url, **kw):
+        sent.update(kw["json"])
+        raise b.httpx.ConnectError("stop here")
+
+    monkeypatch.setattr(b.httpx, "stream", fake_stream)
+    monkeypatch.setattr(b, "_local_stream", lambda *a, **k: iter(()), raising=False)
+    monkeypatch.setenv("ULTRON_PROVIDER", "nvidia")
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-key")
+    monkeypatch.delenv("ULTRON_BRAIN_EFFORT", raising=False)
+    for effort, thinking in ((None, False), ("low", True)):
+        sent.clear()
+        try:
+            hi = [{"role": "user", "content": "hi"}]
+            list(b._chat_stream(hi, False, effort=effort))
+        except Exception:
+            pass
+        assert "reasoning_effort" not in sent
+        assert sent["chat_template_kwargs"]["enable_thinking"] is thinking
+
+
+def test_other_providers_get_no_nvidia_fields():
+    assert b._thinking("https://api.openai.com/v1/chat/completions", None) == {}
+    nvidia = "https://integrate.api.nvidia.com/v1/chat/completions"
+    assert b._thinking(nvidia, None) == {
+        "chat_template_kwargs": {"enable_thinking": False}
+    }

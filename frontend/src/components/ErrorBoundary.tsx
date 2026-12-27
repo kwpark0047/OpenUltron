@@ -2,6 +2,7 @@ import { Component } from 'react';
 import type { ReactNode, ErrorInfo } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { ErrorReportPanel } from './ErrorReportPanel';
+import { t } from '../lib/i18n';
 
 interface Props {
   children: ReactNode;
@@ -38,12 +39,12 @@ export class ErrorBoundary extends Component<Props, State> {
               <AlertTriangle size={24} />
             </div>
             <h2 className="text-lg font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
-              Something went wrong
+              {t('Something went wrong')}
             </h2>
             {this.state.error ? (
               <ErrorReportPanel
                 report={{
-                  message: 'The Ultron window hit an unexpected error.',
+                  message: t('The Ultron window hit an unexpected error.'),
                   error: `${this.state.error.name}: ${this.state.error.message}${
                     this.state.error.stack ? `\n${this.state.error.stack}` : ''
                   }`,
@@ -52,7 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
               />
             ) : (
               <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
-                An unexpected error occurred.
+                {t('An unexpected error occurred.')}
               </p>
             )}
             <button
@@ -61,7 +62,7 @@ export class ErrorBoundary extends Component<Props, State> {
               style={{ background: 'var(--color-accent)', color: 'var(--color-on-accent)' }}
             >
               <RotateCcw size={14} />
-              Try again
+              {t('Try again')}
             </button>
           </div>
         </div>

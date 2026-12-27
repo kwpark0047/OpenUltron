@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { SpeechState } from '../../hooks/useSpeech';
+import { t } from '../../lib/i18n';
 
 interface MicButtonProps {
   state: SpeechState;
@@ -11,7 +12,7 @@ interface MicButtonProps {
 export function MicButton({ state, onClick, disabled, reason }: MicButtonProps) {
   const [showTooltip, setShowTooltip] = useState(false);
 
-  const tooltipText =
+  const tooltipText = t(
     reason === 'not-enabled'
       ? 'Enable in Settings'
       : reason === 'no-backend'
@@ -22,7 +23,8 @@ export function MicButton({ state, onClick, disabled, reason }: MicButtonProps) 
             ? 'Stop recording'
             : state === 'transcribing'
               ? 'Transcribing...'
-              : 'Voice input';
+              : 'Voice input',
+  );
 
   const isInactive = disabled || state === 'transcribing';
 

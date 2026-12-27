@@ -1,6 +1,14 @@
 import numpy as np
+import pytest
 
 from ultron import voice_id
+
+
+@pytest.fixture(autouse=True)
+def _always(monkeypatch):
+    """These tests are about the checks themselves: voice security "always".
+    The default ("off", nothing checked) is tested at the end."""
+    monkeypatch.setenv("ULTRON_VOICE_SECURITY", "always")
 
 
 def test_features_and_pass_through_when_off(tmp_path, monkeypatch):
@@ -347,3 +355,47 @@ def test_desktop_drops_a_heard_command_that_is_not_the_owners(monkeypatch):
     assert not asked.wait(0.2) and not app.conversing
     hear(True)  # the same words in the owner's voice do go through
     assert asked.wait(2) and app.conversing
+
+
+def test_voice_security_defaults_to_off_and_saves_a_choice(tmp_path, monkeypatch):
+    monkeypatch.delenv("ULTRON_VOICE_SECURITY")
+    monkeypatch.setattr(voice_id, "DIR", tmp_path)
+    monkeypatch.setattr(voice_id, "SECURITY", tmp_path / "security.txt")
+    assert voice_id.level() == "off"
+    assert voice_id.set_level("Risky") == "risky" and voice_id.level() == "risky"
+    with pytest.raises(ValueError):
+        voice_id.set_level("maybe")
+
+
+def test_each_level_checks_what_it_says(monkeypatch):
+    monkeypatch.setattr(voice_id, "active", lambda: True)
+    for level, plain, held in (
+        ("off", False, False),
+        ("risky", False, True),
+        ("always", True, True),
+    ):
+        monkeypatch.setenv("ULTRON_VOICE_SECURITY", level)
+        assert voice_id.checks(risky=False) is plain, level
+        assert voice_id.checks(risky=True) is held, level
+    monkeypatch.setattr(voice_id, "active", lambda: False)  # no voice learned
+    assert not voice_id.checks(risky=True)
+
+
+def test_off_lets_a_short_yes_through_and_risky_does_not(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from ultron.server import ultron_brain as b
+
+    app = __import__("fastapi").FastAPI()
+    app.include_router(b.ultron_router)
+    client = TestClient(app)
+    monkeypatch.setattr(voice_id, "active", lambda: True)
+    monkeypatch.setattr(voice_id, "score", lambda clip: None)  # too short to judge
+    monkeypatch.setitem(b._DRAFTS, "voice", {"ts": __import__("time").time()})
+    pcm = np.zeros(4000, np.int16).tobytes()
+    url = "/v1/ultron/voice/check?rate=16000&conv=voice"
+    hdr = {"Content-Type": "application/octet-stream"}
+    monkeypatch.setenv("ULTRON_VOICE_SECURITY", "off")
+    assert client.post(url, content=pcm, headers=hdr).json()["owner"] is True
+    monkeypatch.setenv("ULTRON_VOICE_SECURITY", "risky")
+    assert client.post(url, content=pcm, headers=hdr).json()["owner"] is False

@@ -3,6 +3,7 @@ import { Trophy, X } from 'lucide-react';
 import { useAppStore } from '../lib/store';
 import { isProfane } from '../lib/profanity';
 import { fetchAnalyticsIdentity, saveAnalyticsPreference } from '../lib/analytics';
+import { t } from '../lib/i18n';
 
 interface OptInModalProps {
   onClose: () => void;
@@ -28,7 +29,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
     fetchAnalyticsIdentity()
       .then((identity) => { if (active) setAnalyticsEnabled(identity.enabled); })
       .catch(() => {
-        if (active) setError('Could not load analytics. You can retry saving your choice.');
+        if (active) setError(t('Could not load analytics. You can retry saving your choice.'));
       })
       .finally(() => { if (active) setAnalyticsLoading(false); });
     return () => { active = false; };
@@ -39,15 +40,15 @@ export function OptInModal({ onClose }: OptInModalProps) {
     const trimmed = name.trim();
     const trimmedEmail = email.trim();
     if (trimmed.length < 2 || trimmed.length > 30) {
-      setError('Please enter a display name with 2–30 characters.');
+      setError(t('Please enter a display name with 2–30 characters.'));
       return;
     }
     if (isProfane(trimmed)) {
-      setError('Please choose a different name.');
+      setError(t('Please choose a different name.'));
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError('Please enter a valid email address.');
+      setError(t('Please enter a valid email address.'));
       return;
     }
     setError('');
@@ -130,7 +131,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
       >
         <button
           type="button"
-          aria-label="Close sharing choices"
+          aria-label={t('Close sharing choices')}
           onClick={onClose}
           disabled={saving}
           className="absolute right-3 top-3 p-1.5 rounded-lg cursor-pointer"
@@ -143,11 +144,11 @@ export function OptInModal({ onClose }: OptInModalProps) {
             style={{ background: 'var(--color-accent-subtle)', color: 'var(--color-accent)' }}
           ><Trophy size={20} /></div>
           <h2 id="sharing-modal-title" className="text-xl font-semibold" style={{ color: 'var(--color-text)' }}>
-            Share your savings
+            {t('Share your savings')}
           </h2>
         </div>
         <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--color-text-secondary)' }}>
-          Share your savings on the leaderboard.
+          {t('Share your savings on the leaderboard.')}
         </p>
 
         {error && <p role="alert" className="text-xs mb-3" style={{ color: 'var(--color-error)' }}>{error}</p>}
@@ -170,7 +171,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
                 disabled={saving}
                 maxLength={30}
                 onChange={(event) => { setName(event.target.value); setError(''); }}
-                placeholder="Your leaderboard name"
+                placeholder={t('Your leaderboard name')}
                 className="w-full rounded-lg px-3 py-2 text-base sm:text-sm"
                 style={inputStyle}
                 autoFocus
@@ -186,7 +187,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
                 value={email}
                 disabled={saving}
                 onChange={(event) => { setEmail(event.target.value); setError(''); }}
-                placeholder="you@example.com"
+                placeholder={t('you@example.com')}
                 className="w-full rounded-lg px-3 py-2 text-base sm:text-sm"
                 style={inputStyle}
               />
@@ -196,11 +197,10 @@ export function OptInModal({ onClose }: OptInModalProps) {
 
         <div className="text-xs leading-relaxed mb-3" style={{ color: 'var(--color-text-secondary)' }}>
           <p className="mb-1">
-            Optional analytics sends usage counts, timings, errors, environment metadata,
-            and a random ID to PostHog.
+            {t('Optional analytics sends usage counts, timings, errors, environment metadata, and a random ID to PostHog.')}
           </p>
           <p>
-            Leaderboard entries send your name, email, and savings to Supabase.
+            {t('Leaderboard entries send your name, email, and savings to Supabase.')}
             Your name and savings are public; email is not displayed.
           </p>
           <a
@@ -208,7 +208,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
             target="_blank"
             rel="noreferrer"
             className="inline-block underline mt-1"
-          >Privacy details</a>
+          >{t('Privacy details')}</a>
         </div>
 
         {joined ? (
@@ -224,14 +224,14 @@ export function OptInModal({ onClose }: OptInModalProps) {
               style={primaryStyle}
             >{saving ? 'Saving…' : analyticsEnabled ? 'Disable analytics' : 'Enable analytics'}</button>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={onClose} disabled={saving} className={buttonClass} style={{ color: 'var(--color-text)' }}>Done</button>
+              <button type="button" onClick={onClose} disabled={saving} className={buttonClass} style={{ color: 'var(--color-text)' }}>{t('Done')}</button>
               <button
                 type="button"
                 onClick={() => { setOptIn(false, '', ''); setJoined(false); onClose(); }}
                 disabled={saving}
                 className={buttonClass}
                 style={{ color: 'var(--color-text-secondary)' }}
-              >Stop leaderboard updates</button>
+              >{t('Stop leaderboard updates')}</button>
             </div>
           </div>
         ) : (
@@ -245,10 +245,10 @@ export function OptInModal({ onClose }: OptInModalProps) {
             >{saving ? 'Saving…' : 'Enable analytics & join leaderboard'}</button>
             <div className="grid grid-cols-2 gap-2">
               <button type="submit" form="sharing-entry-form" disabled={busy} className={buttonClass} style={{ color: 'var(--color-text)' }}>
-                Join leaderboard only
+                {t('Join leaderboard only')}
               </button>
               <button type="button" onClick={() => void handleAnalytics(true, true)} disabled={busy} className={buttonClass} style={{ color: 'var(--color-text)' }}>
-                Enable analytics only
+                {t('Enable analytics only')}
               </button>
             </div>
             <button
@@ -257,7 +257,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
               disabled={busy}
               className={buttonClass + ' w-full border'}
               style={{ color: 'var(--color-text)', borderColor: 'var(--color-border)' }}
-            >Continue without sharing</button>
+            >{t('Continue without sharing')}</button>
           </div>
         )}
       </div>

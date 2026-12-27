@@ -12,6 +12,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { SOURCE_CATALOG, type ConnectorMeta, type SourceCard } from '../../types/connectors';
+import { t } from '../../lib/i18n';
 
 // ---------------------------------------------------------------------------
 // Icon map
@@ -135,10 +136,10 @@ export function SourcePicker({ onContinue }: { onContinue: (selectedIds: string[
       {/* Header */}
       <div className="mb-6">
         <h2 className="text-xl font-bold mb-1" style={{ color: 'var(--color-text)' }}>
-          Connect your sources
+          {t('Connect your sources')}
         </h2>
         <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-          Choose which data sources to include in your personal knowledge base.
+          {t('Choose which data sources to include in your personal knowledge base.')}
         </p>
       </div>
 

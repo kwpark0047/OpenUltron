@@ -300,3 +300,62 @@ def test_faster_whisper_does_not_retry_on_cpu_when_already_on_cpu():
             backend.transcribe(b"fake audio bytes")
 
     assert mock_model.transcribe.call_count == 1
+
+
+def _model(text):
+    m = MagicMock()
+    seg = MagicMock(text=f" {text}", start=0.0, end=1.0, avg_logprob=-0.2)
+    info = MagicMock(language="ko", language_probability=0.9, duration=1.0)
+    m.transcribe.return_value = ([seg], info)
+    return m
+
+
+def test_korean_uses_the_big_model_once_it_is_ready(monkeypatch):
+    """Korean is read by large-v3-turbo with Korean hotwords; until it has loaded,
+    the default model reads it and the big one loads in the background."""
+    import ultron.speech.faster_whisper as fw
+
+    small, big = _model("작은"), _model("큰")
+    loaded = []
+
+    def whisper(name, **kw):
+        loaded.append(name)
+        return big if name == fw.KOREAN_MODEL else small
+
+    monkeypatch.setattr(fw, "WhisperModel", whisper)
+    started = []
+    monkeypatch.setattr(
+        fw.threading,
+        "Thread",
+        lambda target, **kw: MagicMock(start=lambda: started.append(target)),
+    )
+    backend = fw.FasterWhisperBackend(model_size="base", device="cpu")
+    assert backend.transcribe(b"x", language="ko").text == "작은"
+    assert backend.korean_status()["state"] == "downloading"
+    started[0]()  # the background load finishes
+    assert backend.korean_status()["state"] == "ready"
+    assert backend.transcribe(b"x", language="ko").text == "큰"
+    assert "지니야" in big.transcribe.call_args.kwargs["hotwords"]
+    assert backend.transcribe(b"x", language="en").text == "작은"  # English unchanged
+    assert "hotwords" not in small.transcribe.call_args.kwargs
+    assert loaded.count(fw.KOREAN_MODEL) == 1
+
+
+def test_a_failed_korean_download_keeps_the_default_model(monkeypatch):
+    import ultron.speech.faster_whisper as fw
+
+    small = _model("작은")
+
+    def whisper(name, **kw):
+        if name == fw.KOREAN_MODEL:
+            raise OSError("no network")
+        return small
+
+    monkeypatch.setattr(fw, "WhisperModel", whisper)
+    monkeypatch.setattr(
+        fw.threading, "Thread", lambda target, **kw: MagicMock(start=target)
+    )
+    backend = fw.FasterWhisperBackend(model_size="base", device="cpu")
+    assert backend.transcribe(b"x", language="ko").text == "작은"
+    status = backend.korean_status()
+    assert status["state"] == "error" and "no network" in status["error"]

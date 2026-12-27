@@ -1051,7 +1051,7 @@ async def transcribe_speech(request: Request):
 
     from ultron import voice_id
 
-    if voice_id.active():  # learned the owner's voice: ignore anyone else
+    if voice_id.checks(risky=False):  # voice security "always": ignore anyone else
         from faster_whisper.audio import decode_audio
 
         clip = await asyncio.to_thread(decode_audio, io.BytesIO(audio_bytes))
@@ -1082,6 +1082,24 @@ async def transcribe_speech(request: Request):
         "confidence": result.confidence,
         "duration_seconds": result.duration_seconds,
     }
+
+
+@speech_router.get("/korean")
+async def speech_korean(request: Request):
+    """The Korean speech model's state: off, missing, downloading (with bytes), ready
+    or error. The window shows its first download as a progress line."""
+    backend = getattr(request.app.state, "speech_backend", None)
+    status = getattr(backend, "korean_status", None)
+    return status() if callable(status) else {"state": "off"}
+
+
+@speech_router.post("/korean/prepare")
+async def speech_korean_prepare(request: Request):
+    """Start loading the Korean model now (the window asks when Korean is picked), so
+    its first download doesn't wait for the first Korean sentence."""
+    backend = getattr(request.app.state, "speech_backend", None)
+    prepare = getattr(backend, "prepare_korean", None)
+    return prepare() if callable(prepare) else {"state": "off"}
 
 
 @speech_router.get("/health")

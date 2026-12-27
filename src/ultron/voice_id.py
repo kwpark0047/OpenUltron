@@ -142,6 +142,43 @@ def active() -> bool:
     return MODEL.exists() and _owner() is not None
 
 
+# How much the voiceprint guards, picked in Settings (Voice security):
+#   off    - never checked: anyone near the mic can talk to Ultron and say yes (default:
+#            the check takes time and turned down short answers like "yes")
+#   risky  - checked only for the yes to a held action (send, post, close, power, files)
+#   always - every utterance is checked (the original behaviour)
+LEVELS = ("off", "risky", "always")
+SECURITY = DIR / "security.txt"
+
+
+def level() -> str:
+    """The level: ULTRON_VOICE_SECURITY, else the saved choice, else off."""
+    env = os.environ.get("ULTRON_VOICE_SECURITY", "").strip().lower()
+    if env in LEVELS:
+        return env
+    try:
+        saved = SECURITY.read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        saved = ""
+    return saved if saved in LEVELS else "off"
+
+
+def set_level(value: str) -> str:
+    value = value.strip().lower()
+    if value not in LEVELS:
+        raise ValueError(f"voice security must be one of {', '.join(LEVELS)}")
+    DIR.mkdir(parents=True, exist_ok=True)
+    SECURITY.write_text(value, encoding="utf-8")
+    return value
+
+
+def checks(risky: bool) -> bool:
+    """Is this utterance checked against the voiceprint? `risky`: it would answer a
+    held action. Never without a learned voice."""
+    lv = level()
+    return (lv == "always" or (lv == "risky" and risky)) and active()
+
+
 def _speech_seconds(audio: np.ndarray) -> float:
     """Seconds of actual voice: a short "yes" in a 1.5 s clip is mostly silence, and
     judging the silence rejected the owner. ponytail: 20 ms frames above 15% of the
@@ -161,7 +198,10 @@ def score(audio: np.ndarray) -> float | None:
 
 
 def is_owner(audio: np.ndarray) -> bool:
-    """True unless voice ID is on and this clearly isn't the owner speaking."""
+    """True unless voice ID is on and this clearly isn't the owner speaking. Only the
+    "always" level checks plain speech; a held action's yes is the server's check."""
+    if level() != "always":
+        return True
     try:
         s = score(audio)
     except Exception as exc:  # a broken model must never make Ultron deaf

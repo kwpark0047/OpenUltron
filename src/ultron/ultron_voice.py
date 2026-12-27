@@ -26,6 +26,8 @@ HINDI_VOICE = os.environ.get("ULTRON_HINDI_VOICE", languages.get("hi")["tts_voic
 # way, and the Hindi voice reads it far better (Whisper check: 0.97 vs 0.78 match).
 # ponytail: a word list, not a language model; grow it from what Ultron actually says.
 _HINGLISH = set(languages.get("hi")["latin_words"])
+# Korean (Hangul) gets a Korean voice the same way, unless ULTRON_VOICE is one already.
+KOREAN_VOICE = os.environ.get("ULTRON_KOREAN_VOICE", languages.get("ko")["tts_voice"])
 
 
 def is_hindi(text: str) -> bool:
@@ -35,6 +37,48 @@ def is_hindi(text: str) -> bool:
     words = re.findall(r"[a-z]+", text.lower())
     hits = sum(w in _HINGLISH for w in words)
     return hits >= 2 and hits >= 0.25 * len(words)
+
+
+# The six natural Korean voices the HUD offers (male 1-3, female 1-3): Edge voice,
+# pitch and pace, read without the metallic effect. Edge has three Korean voices, so
+# three presets are the same voices pitched and paced differently. The ids must match
+# frontend/src/lib/koreanVoices.ts.
+KOREAN_PRESETS: dict[str, tuple[str, str, str]] = {
+    "ko-m1": ("ko-KR-InJoonNeural", "+0Hz", "+0%"),
+    "ko-m2": ("ko-KR-HyunsuMultilingualNeural", "+0Hz", "+0%"),
+    "ko-m3": ("ko-KR-InJoonNeural", "-14Hz", "-8%"),
+    "ko-f1": ("ko-KR-SunHiNeural", "+0Hz", "+0%"),
+    "ko-f2": ("ko-KR-SunHiNeural", "+18Hz", "+6%"),
+    "ko-f3": ("ko-KR-SunHiNeural", "-10Hz", "-6%"),
+}
+
+
+def is_korean(text: str) -> bool:
+    """Any Hangul letter: an English voice cannot read it at all."""
+    return bool(re.search(languages.get("ko")["script"], text))
+
+
+def voice_for(text: str, voice: str | None = None) -> str:
+    """The voice that can read this text: Hindi and Korean get their own."""
+    chosen = voice or VOICE
+    if is_hindi(text):
+        return HINDI_VOICE
+    if is_korean(text) and not chosen.lower().startswith("ko-"):
+        return KOREAN_VOICE
+    return chosen
+
+
+def pick(
+    text: str, voice: str | None = None, preset: str | None = None
+) -> tuple[str, str, str, bool]:
+    """(Edge voice, pitch, rate, natural) for this text.
+
+    natural: a KOREAN_PRESETS voice reads Korean text plainly, without the effect;
+    anything else keeps the Ultron voice and its pitch."""
+    if preset in KOREAN_PRESETS and is_korean(text) and not is_hindi(text):
+        name, pitch, rate = KOREAN_PRESETS[preset]
+        return name, pitch, rate, True
+    return voice_for(text, voice), PITCH, RATE, False
 
 
 def fx(audio: np.ndarray, sr: int, amount: float | None = None) -> np.ndarray:
@@ -77,25 +121,33 @@ def warm() -> None:
     threading.Thread(target=load, name="ultron-voice-warm", daemon=True).start()
 
 
-def synth(text: str, voice: str | None = None) -> tuple[np.ndarray, int]:
-    """Text -> (mono float32 audio with the Ultron effect, sample rate). Needs internet (Edge TTS)."""
+def synth(
+    text: str, voice: str | None = None, preset: str | None = None
+) -> tuple[np.ndarray, int]:
+    """Text -> (mono float32 audio with the Ultron effect, sample rate). Needs internet (Edge TTS).
+
+    preset: one of KOREAN_PRESETS, a natural Korean voice with no effect, used for text
+    with Korean in it (anything else keeps the Ultron voice).
+    """
     import edge_tts
     import soundfile as sf
+
+    name, pitch, rate, natural = pick(text, voice, preset)
 
     async def grab() -> bytes:
         buf = b""
         async for chunk in edge_tts.Communicate(
             text,
-            HINDI_VOICE if is_hindi(text) else voice or VOICE,
-            rate=RATE,
-            pitch=PITCH,
+            name,
+            rate=rate,
+            pitch=pitch,
         ).stream():
             if chunk["type"] == "audio":
                 buf += chunk["data"]
         return buf
 
     data, sr = sf.read(io.BytesIO(asyncio.run(grab())), dtype="float32")
-    return fx(data, sr), sr
+    return fx(data, sr, 0 if natural else None), sr
 
 
 def wav_bytes(
@@ -125,6 +177,8 @@ if __name__ == "__main__":
     assert is_hindi("नमस्ते सर")
     assert not is_hindi("It's 12:26 AM. Your latest email is from GitHub.")
     assert not is_hindi("Open my email and read the latest message to me.")
+    assert is_korean("안녕하세요") and not is_korean("Hello, sir.")
+    assert voice_for("안녕하세요") == KOREAN_VOICE
     print("ultron fx ok")
     if len(sys.argv) > 1:  # python -m ultron.ultron_voice out.wav "text"
         a, r = synth(

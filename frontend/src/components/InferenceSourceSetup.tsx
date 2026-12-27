@@ -6,6 +6,7 @@ import {
   startBackend,
   type InferenceSource,
 } from '../lib/api';
+import { t } from '../lib/i18n';
 
 export type InferenceSetupStep = 'choose' | 'ollama' | 'custom';
 export type InferenceSetupAction = 'choose_ollama' | 'choose_custom' | 'back';
@@ -63,10 +64,10 @@ function SetupFrame({ children }: { children: React.ReactNode }) {
             <Cpu size={32} />
           </div>
           <h1 className="text-2xl font-bold mb-1" style={{ color: 'var(--color-text)' }}>
-            Choose your inference source
+            {t('Choose your inference source')}
           </h1>
           <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-            Nothing is installed, started, or downloaded until you confirm a choice.
+            {t('Nothing is installed, started, or downloaded until you confirm a choice.')}
           </p>
         </div>
         <div
@@ -97,10 +98,10 @@ export function InferenceSourceChooser({
           <Cpu size={22} className="shrink-0 mt-0.5" style={{ color: 'var(--color-accent)' }} />
           <span>
             <span className="block text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
-              Local Ollama
+              {t('Local Ollama')}
             </span>
             <span className="block text-xs mt-1" style={{ color: 'var(--color-text-secondary)' }}>
-              Run models on this computer. Requires a separate confirmation before Ollama starts or a model downloads.
+              {t('Run models on this computer. Requires a separate confirmation before Ollama starts or a model downloads.')}
             </span>
           </span>
         </button>
@@ -113,10 +114,10 @@ export function InferenceSourceChooser({
           <Server size={22} className="shrink-0 mt-0.5" style={{ color: 'var(--color-accent)' }} />
           <span>
             <span className="block text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
-              OpenAI-compatible server
+              {t('OpenAI-compatible server')}
             </span>
             <span className="block text-xs mt-1" style={{ color: 'var(--color-text-secondary)' }}>
-              Connect to LM Studio, vLLM, SGLang, llama.cpp, MLX, or another compatible endpoint. Ollama stays off.
+              {t('Connect to LM Studio, vLLM, SGLang, llama.cpp, MLX, or another compatible endpoint. Ollama stays off.')}
             </span>
           </span>
         </button>
@@ -182,10 +183,10 @@ export function OllamaConsent({
         <Download size={22} className="shrink-0 mt-0.5" style={{ color: 'var(--color-accent)' }} />
         <div>
           <h2 className="text-base font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
-            Allow local model setup?
+            {t('Allow local model setup?')}
           </h2>
           <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-            Ultron will start Ollama and may download one model selected for this computer. Model downloads can use several gigabytes of disk space and network data.
+            {t('Ultron will start Ollama and may download one model selected for this computer. Model downloads can use several gigabytes of disk space and network data.')}
           </p>
         </div>
       </div>
@@ -194,7 +195,7 @@ export function OllamaConsent({
         style={{ background: 'var(--color-accent-subtle)', color: 'var(--color-text-secondary)' }}
       >
         <ShieldCheck size={16} className="shrink-0" style={{ color: 'var(--color-accent)' }} />
-        Going back leaves Ollama stopped and does not save this choice.
+        {t('Going back leaves Ollama stopped and does not save this choice.')}
       </div>
       {error && <SetupError message={error} />}
       <button
@@ -262,20 +263,20 @@ export function CustomEndpointSetup({
 
   return (
     <SetupFrame>
-      <BackButton onClick={onCancel} label="Cancel" disabled={busy} />
+      <BackButton onClick={onCancel} label={t('Cancel')} disabled={busy} />
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div>
           <h2 className="text-base font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
-            Connect your server
+            {t('Connect your server')}
           </h2>
           <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-            Ultron will connect only after you submit this form. Ollama will not start or download models.
+            {t('Ultron will connect only after you submit this form. Ollama will not start or download models.')}
           </p>
         </div>
         <label className="text-xs font-medium" style={{ color: 'var(--color-text-secondary)' }}>
-          Server URL
+          {t('Server URL')}
           <input
-            aria-label="Server URL"
+            aria-label={t('Server URL')}
             type="url"
             required
             value={host}
@@ -285,38 +286,38 @@ export function CustomEndpointSetup({
           />
         </label>
         <label className="text-xs font-medium" style={{ color: 'var(--color-text-secondary)' }}>
-          Model ID
+          {t('Model ID')}
           <input
-            aria-label="Model ID"
+            aria-label={t('Model ID')}
             type="text"
             required
             value={model}
             onChange={(event) => setModel(event.target.value)}
-            placeholder="qwen2.5-7b-instruct"
+            placeholder={t('qwen2.5-7b-instruct')}
             className="block w-full mt-1.5 px-3 py-2 rounded-lg text-sm outline-none"
             style={fieldStyle}
           />
         </label>
         <label className="text-xs font-medium" style={{ color: 'var(--color-text-secondary)' }}>
-          Server type
+          {t('Server type')}
           <select
-            aria-label="Server type"
+            aria-label={t('Server type')}
             value={engine}
             onChange={(event) => setEngine(event.target.value)}
             className="block w-full mt-1.5 px-3 py-2 rounded-lg text-sm outline-none"
             style={fieldStyle}
           >
-            <option value="lmstudio">LM Studio</option>
-            <option value="vllm">vLLM</option>
-            <option value="sglang">SGLang</option>
-            <option value="llamacpp">llama.cpp</option>
-            <option value="mlx">MLX</option>
+            <option value="lmstudio">{t('LM Studio')}</option>
+            <option value="vllm">{t('vLLM')}</option>
+            <option value="sglang">{t('SGLang')}</option>
+            <option value="llamacpp">{t('llama.cpp')}</option>
+            <option value="mlx">{t('MLX')}</option>
           </select>
         </label>
         <label className="text-xs font-medium" style={{ color: 'var(--color-text-secondary)' }}>
           API key (optional)
           <input
-            aria-label="API key"
+            aria-label={t('API key')}
             type="password"
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}
