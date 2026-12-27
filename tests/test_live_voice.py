@@ -126,3 +126,63 @@ def test_check_without_a_key_or_network(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY")
     monkeypatch.setattr("ultron.server.cloud_router._load_keys", lambda: {})
     assert lv.check() == {"ok": False, "code": "no_key"}
+
+
+def _keys_at(tmp_path, monkeypatch, text=""):
+    from ultron.server import cloud_router
+
+    path = tmp_path / "cloud-keys.env"
+    if text:
+        path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(cloud_router, "_CLOUD_ENV_FILE", path)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    return path
+
+
+def test_a_key_from_settings_is_saved_and_never_shown(tmp_path, monkeypatch):
+    path = _keys_at(tmp_path, monkeypatch, "NVIDIA_API_KEY=nv\n# note\n")
+    key = "AIzaSyTESTKEY1234567890abcdefghijkWXYZ"
+    info = lv.save_key(f"  {key}\n")
+    text = path.read_text(encoding="utf-8")
+    assert "NVIDIA_API_KEY=nv" in text and "# note" in text
+    assert f"GEMINI_API_KEY={key}" in text
+    assert lv.api_key() == key
+    assert info == {
+        "has_key": True,
+        "key_hint": "\u2022\u2022\u2022\u2022WXYZ",
+        "key_from_env": False,
+    }
+    assert key not in str(lv.status())
+
+
+def test_saving_again_replaces_the_old_key(tmp_path, monkeypatch):
+    path = _keys_at(tmp_path, monkeypatch, "GEMINI_API_KEY=old-key-0000000000000000\n")
+    lv.save_key("GEMINI_API_KEY=new-key-1111111111111111")  # the whole line pasted
+    assert path.read_text(encoding="utf-8").count("GEMINI_API_KEY=") == 1
+    assert lv.api_key() == "new-key-1111111111111111"
+
+
+def test_text_that_is_not_a_key_is_refused_without_repeating_it(tmp_path, monkeypatch):
+    path = _keys_at(tmp_path, monkeypatch)
+    for bad in ("", "short", "two words that are long enough here", "x" * 300):
+        with pytest.raises(lv.BadKey) as err:
+            lv.save_key(bad)
+        assert bad not in str(err.value) or bad == ""
+    assert not path.exists()
+
+
+def test_clearing_the_key_keeps_the_other_keys(tmp_path, monkeypatch):
+    path = _keys_at(
+        tmp_path,
+        monkeypatch,
+        "GEMINI_API_KEY=abcdefghijklmnopqrstuv\nNVIDIA_API_KEY=nv\n",
+    )
+    info = lv.clear_key()
+    assert info["has_key"] is False
+    assert path.read_text(encoding="utf-8") == "NVIDIA_API_KEY=nv\n"
+
+
+def test_a_key_in_the_environment_is_reported_as_such(tmp_path, monkeypatch):
+    _keys_at(tmp_path, monkeypatch)
+    monkeypatch.setenv("GEMINI_API_KEY", "env-key-22222222222222222")
+    assert lv.key_info()["key_from_env"] is True

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -67,6 +68,70 @@ def api_key() -> str:
     ).strip()
 
 
+# -- the key, entered in Settings ------------------------------------------------------
+# A Google AI Studio key is letters, digits, "-", "_" and "." (today "AIza" + 35).
+_KEY_SHAPE = re.compile(r"[A-Za-z0-9_.\-]{20,200}")
+
+
+def _keys_file():  # noqa: ANN202
+    from ultron.server import cloud_router
+
+    return cloud_router._CLOUD_ENV_FILE
+
+
+def key_info() -> dict[str, Any]:
+    """Whether a key is set and where, with only its last 4 characters as a hint.
+
+    The key itself never leaves this server: not in an answer, a log or an error."""
+    key = api_key()
+    return {
+        "has_key": bool(key),
+        "key_hint": f"\u2022\u2022\u2022\u2022{key[-4:]}" if len(key) >= 8 else "",
+        # Set in the environment: that one wins over the file, so saving here can't
+        # change it until it is removed there.
+        "key_from_env": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
+    }
+
+
+class BadKey(ValueError):
+    """The text pasted isn't shaped like a key (the message never repeats it)."""
+
+
+def _rewrite_keys(key: str | None) -> None:
+    """Set GEMINI_API_KEY in cloud-keys.env (None removes it), keeping every other line.
+
+    Written to a temporary file, then moved over: a crash never leaves half a file."""
+    path = _keys_file()
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    kept = [ln for ln in lines if ln.split("=", 1)[0].strip() != "GEMINI_API_KEY"]
+    if key is not None:
+        kept.append(f"GEMINI_API_KEY={key}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
+    try:
+        os.chmod(tmp, 0o600)  # only this user (no effect on Windows)
+    except OSError:
+        pass
+    os.replace(tmp, path)
+
+
+def save_key(key: str) -> dict[str, Any]:
+    """Store the key from Settings; the next conversation uses it, no restart."""
+    key = (key or "").strip().strip("\"'").strip()
+    if key.upper().startswith("GEMINI_API_KEY="):  # the whole line was pasted
+        key = key.split("=", 1)[1].strip().strip("\"'")
+    if not _KEY_SHAPE.fullmatch(key):
+        raise BadKey("That doesn't look like a Gemini API key")
+    _rewrite_keys(key)
+    return key_info()
+
+
+def clear_key() -> dict[str, Any]:
+    _rewrite_keys(None)
+    return key_info()
+
+
 def daily_seconds() -> int:
     minutes = _read().get("daily_minutes", DEFAULT_DAILY_MINUTES)
     try:
@@ -114,6 +179,7 @@ def status() -> dict[str, Any]:
     total, used = daily_seconds(), used_today()
     return {
         "available": bool(api_key()),
+        **key_info(),
         "model": MODEL,
         "daily_seconds": total,
         "used_seconds": used,

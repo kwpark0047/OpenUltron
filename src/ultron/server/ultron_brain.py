@@ -3315,6 +3315,38 @@ def ultron_live_check(request: Request) -> dict[str, Any]:
     return live_voice.check()
 
 
+@ultron_router.post("/v1/ultron/live/key")
+def ultron_live_key(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    """Save the Gemini key typed in Settings, then check it with Google.
+
+    The answer carries only whether a key is set and its last 4 characters."""
+    _check(request, json_body=True)
+    from ultron import owner_lock
+    from ultron.server import live_voice
+
+    if not owner_lock.allowed("live_key"):  # a key is the owner's to change
+        raise HTTPException(status_code=403, detail="Owner lock is on")
+    try:
+        live_voice.save_key(str(body.get("key") or ""))
+    except live_voice.BadKey as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    logger.warning("Gemini Live key saved from Settings")
+    return {**live_voice.status(), "check": live_voice.check()}
+
+
+@ultron_router.delete("/v1/ultron/live/key")
+def ultron_live_key_delete(request: Request) -> dict[str, Any]:
+    _check(request)
+    from ultron import owner_lock
+    from ultron.server import live_voice
+
+    if not owner_lock.allowed("live_key"):
+        raise HTTPException(status_code=403, detail="Owner lock is on")
+    live_voice.clear_key()
+    logger.warning("Gemini Live key removed from Settings")
+    return live_voice.status()
+
+
 @ultron_router.post("/v1/ultron/live/end")
 def ultron_live_end(request: Request, body: dict[str, Any]) -> dict[str, Any]:
     _check(request, json_body=True)

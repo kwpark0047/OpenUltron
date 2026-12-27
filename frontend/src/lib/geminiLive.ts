@@ -10,7 +10,16 @@
 import { authHeaders } from './api';
 import { hub } from './phone';
 
-export type LiveStatus = { available: boolean; daily_seconds: number; used_seconds: number; left_seconds: number; model?: string };
+export type LiveStatus = {
+  available: boolean;
+  daily_seconds: number;
+  used_seconds: number;
+  left_seconds: number;
+  model?: string;
+  has_key?: boolean;
+  key_hint?: string; // the key's last 4 characters only
+  key_from_env?: boolean;
+};
 export type LiveEnd = 'stopped' | 'idle' | 'time' | 'no_key' | 'quota' | 'error';
 export type LiveCallbacks = {
   /** A piece of what was said; `done` closes that turn's line. */

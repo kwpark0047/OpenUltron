@@ -36,6 +36,7 @@ import { ErrorReportPanel } from '../components/ErrorReportPanel';
 import type { ErrorReportInput } from '../lib/errorReport';
 import { setUiLang, t, uiLang, UI_LANGS, type UiLang } from '../lib/i18n';
 import { browserKoVoice, DEFAULT_KO_VOICE, KO_SAMPLE, KO_VOICES, koVoice, type KoVoiceId } from '../lib/koreanVoices';
+import { GeminiKeyBox } from '../components/GeminiKeyBox';
 
 /**
  * Ultron voice mode — a holographic HUD around a reactive core.
@@ -2709,6 +2710,14 @@ export function UltronPage() {
                   engine: liveOn ? 'Gemini Live' : settings.ears === 'browser' ? t('the browser’s speech recognition') : t('local Whisper'),
                 })}
               </p>
+              <GeminiKeyBox
+                info={liveInfo}
+                onChange={setLiveInfo}
+                onChecked={(line, ok) => {
+                  setLiveCheck(line);
+                  if (ok) liveOffRef.current = ''; // try it on the next question
+                }}
+              />
               <button
                 className="jv-reset"
                 onClick={() => {
@@ -2755,7 +2764,7 @@ export function UltronPage() {
                   </p>
                 </>
               ) : (
-                <p className="jv-hint">{t('Add GEMINI_API_KEY to cloud-keys.env and restart Ultron to talk in real time.')}</p>
+                <p className="jv-hint">{t('Save a Gemini API key above to talk in real time.')}</p>
               )}
             </fieldset>
 
