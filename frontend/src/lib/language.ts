@@ -27,7 +27,7 @@ export const koreanWake = (w: KoWake | undefined): string => (w === 'ultron' ? K
 export const KOREAN_WAKE = `(?:${KO_ULTRON}|${KO_JINI})`;
 
 /** Korean stop words: saying just one of these while Ultron talks stops it, with no reply. */
-const KOREAN_STOP = new RegExp(`^\\s*(${KOREAN_WAKE}[\\s,]*)?(멈춰|그만|잠깐|조용히?|스톱)(\\s*(해|해요|해줘|해 줘|하세요))?[\\s.!,]*(${KOREAN_WAKE})?[\\s.!]*$`);
+const KOREAN_STOP = new RegExp(`^\\s*(${KOREAN_WAKE}[\\s,]*)?(멈춰|그만|잠깐|조용히?|스톱)(\\s*(해|해요|해줘|해 줘|하세요|요))?[\\s.!,]*(${KOREAN_WAKE})?[\\s.!]*$`);
 export const isKoreanStop = (said: string) => KOREAN_STOP.test(said);
 
 /** "새 대화 시작해", "대화 잊어버려": a fresh conversation, said in Korean. */

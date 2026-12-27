@@ -131,7 +131,7 @@ function FilesystemPanel({
         className="text-xs self-start"
         style={{ color: 'var(--color-text-tertiary)' }}
       >
-        Skip for now
+        {t('Skip for now')}
       </button>
     </div>
   );
@@ -211,7 +211,7 @@ function OAuthPanel({
         className="text-xs self-start"
         style={{ color: 'var(--color-text-tertiary)' }}
       >
-        Skip for now
+        {t('Skip for now')}
       </button>
     </div>
   );
@@ -232,7 +232,7 @@ function LocalPanel({
     <div className="flex flex-col gap-4">
       <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
         {displayName} reads data directly from your Mac. Make sure the app is installed and
-        Full Disk Access is granted to Ultron in System Settings.
+        {t('Full Disk Access is granted to Ultron in System Settings.')}
       </p>
       <div
         className="px-4 py-3 rounded-lg text-sm"
@@ -256,14 +256,14 @@ function LocalPanel({
         }}
       >
         {isConnecting && <Loader2 size={14} className="animate-spin" />}
-        Check Access
+        {t('Check Access')}
       </button>
       <button
         onClick={onSkip}
         className="text-xs self-start"
         style={{ color: 'var(--color-text-tertiary)' }}
       >
-        Skip for now
+        {t('Skip for now')}
       </button>
     </div>
   );
@@ -631,7 +631,7 @@ export function SourceConnectFlow({
               className="w-full py-3 px-4 rounded-xl font-semibold text-sm transition-all"
               style={{ background: 'var(--color-accent)', color: 'var(--color-on-accent)' }}
             >
-              Continue →
+              {t('Continue →')}
             </button>
           </div>
         )}

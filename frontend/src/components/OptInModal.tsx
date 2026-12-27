@@ -29,7 +29,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
     fetchAnalyticsIdentity()
       .then((identity) => { if (active) setAnalyticsEnabled(identity.enabled); })
       .catch(() => {
-        if (active) setError('Could not load analytics. You can retry saving your choice.');
+        if (active) setError(t('Could not load analytics. You can retry saving your choice.'));
       })
       .finally(() => { if (active) setAnalyticsLoading(false); });
     return () => { active = false; };
@@ -40,15 +40,15 @@ export function OptInModal({ onClose }: OptInModalProps) {
     const trimmed = name.trim();
     const trimmedEmail = email.trim();
     if (trimmed.length < 2 || trimmed.length > 30) {
-      setError('Please enter a display name with 2–30 characters.');
+      setError(t('Please enter a display name with 2–30 characters.'));
       return;
     }
     if (isProfane(trimmed)) {
-      setError('Please choose a different name.');
+      setError(t('Please choose a different name.'));
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError('Please enter a valid email address.');
+      setError(t('Please enter a valid email address.'));
       return;
     }
     setError('');
@@ -200,7 +200,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
             {t('Optional analytics sends usage counts, timings, errors, environment metadata, and a random ID to PostHog.')}
           </p>
           <p>
-            Leaderboard entries send your name, email, and savings to Supabase.
+            {t('Leaderboard entries send your name, email, and savings to Supabase.')}
             Your name and savings are public; email is not displayed.
           </p>
           <a
@@ -208,7 +208,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
             target="_blank"
             rel="noreferrer"
             className="inline-block underline mt-1"
-          >Privacy details</a>
+          >{t('Privacy details')}</a>
         </div>
 
         {joined ? (
@@ -231,7 +231,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
                 disabled={saving}
                 className={buttonClass}
                 style={{ color: 'var(--color-text-secondary)' }}
-              >Stop leaderboard updates</button>
+              >{t('Stop leaderboard updates')}</button>
             </div>
           </div>
         ) : (
@@ -257,7 +257,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
               disabled={busy}
               className={buttonClass + ' w-full border'}
               style={{ color: 'var(--color-text)', borderColor: 'var(--color-border)' }}
-            >Continue without sharing</button>
+            >{t('Continue without sharing')}</button>
           </div>
         )}
       </div>

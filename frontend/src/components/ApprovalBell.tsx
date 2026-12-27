@@ -5,10 +5,10 @@ import type { PendingApproval } from '../lib/api';
 import { t } from '../lib/i18n';
 
 const TIER_STYLES: Record<string, { label: string; color: string; bg: string }> = {
-  trivial: { label: 'Trivial', color: 'var(--color-text-secondary)', bg: 'color-mix(in srgb, var(--color-text-secondary) 10%, transparent)' },
-  low:     { label: 'Low',     color: '#3b82f6',                    bg: 'rgba(59,130,246,0.12)' },
-  medium:  { label: 'Medium',  color: 'var(--color-warning)',       bg: 'color-mix(in srgb, var(--color-warning) 12%, transparent)' },
-  high:    { label: 'High',    color: 'var(--color-error)',         bg: 'color-mix(in srgb, var(--color-error) 12%, transparent)' },
+  trivial: { label: t('Trivial'), color: 'var(--color-text-secondary)', bg: 'color-mix(in srgb, var(--color-text-secondary) 10%, transparent)' },
+  low:     { label: t('Low'),     color: '#3b82f6',                    bg: 'rgba(59,130,246,0.12)' },
+  medium:  { label: t('Medium'),  color: 'var(--color-warning)',       bg: 'color-mix(in srgb, var(--color-warning) 12%, transparent)' },
+  high:    { label: t('High'),    color: 'var(--color-error)',         bg: 'color-mix(in srgb, var(--color-error) 12%, transparent)' },
 };
 
 function timeAgo(iso: string): string {
@@ -174,7 +174,7 @@ export function ApprovalBell() {
                           className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
                           style={{ background: tier.bg, color: tier.color }}
                         >
-                          {tier.label}
+                          {t(tier.label)}
                         </span>
                         <span
                           className="text-[10px] flex items-center gap-0.5"

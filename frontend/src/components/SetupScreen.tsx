@@ -59,7 +59,7 @@ function StepRow({
           {label}
         </div>
         <div className="text-xs truncate" style={{ color: 'var(--color-text-tertiary)', maxWidth: '280px' }}>
-          {done ? 'Ready' : active ? detail : 'Waiting...'}
+          {done ? t('Ready') : active ? detail : t('Waiting...')}
         </div>
       </div>
       <div className="shrink-0">
@@ -199,13 +199,13 @@ export function SetupScreen({ onReady }: { onReady: () => void }) {
             <StepRow
               key={step.key}
               icon={step.icon}
-              label={step.label}
+              label={t(step.label)}
               done={status?.[step.key] ?? false}
               active={activeStep === step.key}
               detail={
                 activeStep === step.key && status?.detail
                   ? status.detail
-                  : step.detail
+                  : t(step.detail)
               }
             />
           ))}

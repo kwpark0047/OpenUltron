@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { t } from '../lib/i18n';
 
 // Vision mode: the webcam fills the HUD like a camera viewfinder. Asking a question
 // sends that moment's frame (never a video, never saved). While Ultron drives the PC
@@ -373,7 +374,7 @@ export function VisionMode({
         style={float === 'page' ? { left: pos.x, top: pos.y } : undefined}
         onPointerDown={drag}
         role="region"
-        aria-label="Vision mode camera"
+        aria-label={t('Vision mode camera')}
       >
         <video
           ref={(v) => {
@@ -390,14 +391,14 @@ export function VisionMode({
         </div>
         <div className="jv-vis-bar">
           {float === 'none' ? (
-            <button onClick={() => void mini()} title="Float the camera over other apps while Ultron works">
+            <button onClick={() => void mini()} title={t('Float the camera over other apps while Ultron works')}>
               ⧉ Mini
             </button>
           ) : (
             <button onClick={full}>⤢ Full screen</button>
           )}
           {float === 'none' && (
-            <button onClick={() => setTrack((t) => !t)} aria-pressed={track} title="Hand gestures and object labels">
+            <button onClick={() => setTrack((t) => !t)} aria-pressed={track} title={t('Hand gestures and object labels')}>
               {trackLabel}
             </button>
           )}
@@ -411,7 +412,7 @@ export function VisionMode({
         )}
         {error && <p className="jv-vis-err">{error}</p>}
       </div>
-      {track && <iframe ref={frameRef} src="/vision-tracker/index.html" sandbox="allow-scripts" title="Vision tracker" hidden />}
+      {track && <iframe ref={frameRef} src="/vision-tracker/index.html" sandbox="allow-scripts" title={t('Vision tracker')} hidden />}
       {pip &&
         createPortal(
           <div className="pip">

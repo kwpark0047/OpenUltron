@@ -134,8 +134,7 @@ function HostedView() {
         className="text-sm mb-6 leading-relaxed max-w-md mx-auto"
         style={{ color: 'var(--color-text-secondary)' }}
       >
-        Private AI that runs on your hardware. Chat, tools, agents, and
-        energy profiling &mdash; no cloud required.
+        {t('Private AI that runs on your hardware. Chat, tools, agents, and energy profiling — no cloud required.')}
       </p>
 
       {healthy === true && (
@@ -163,7 +162,7 @@ function HostedView() {
           className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm"
           style={{ background: 'color-mix(in srgb, var(--color-error) 10%, transparent)', color: 'var(--color-error)' }}
         >
-          Server is not responding. The backend may be starting up.
+          {t('Server is not responding. The backend may be starting up.')}
         </div>
       )}
 
@@ -267,8 +266,7 @@ function SelfHostedView() {
           className="text-sm mb-4 leading-relaxed max-w-md mx-auto"
           style={{ color: 'var(--color-text-secondary)' }}
         >
-          Private AI that runs on your hardware. Chat, tools, agents, and
-          energy profiling &mdash; no cloud required.
+          {t('Private AI that runs on your hardware. Chat, tools, agents, and energy profiling — no cloud required.')}
         </p>
         <span
           className="inline-block text-[11px] font-mono px-2.5 py-1 rounded-full"
@@ -303,7 +301,7 @@ function SelfHostedView() {
             onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
             onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
           >
-            How to install
+            {t('How to install')}
             <ArrowRight size={18} />
           </a>
         </div>

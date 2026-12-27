@@ -580,17 +580,16 @@ function GmailOAuthAdvanced({
           }}
         >
           <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 8 }}>
-            For developers with an existing Google Cloud project. Enable the
-            Gmail API and create a Desktop OAuth client at{' '}
+            {t('For developers with an existing Google Cloud project. Enable the Gmail API and create a Desktop OAuth client at')}{' '}
             <a
               href="https://console.cloud.google.com/apis/credentials"
               target="_blank"
               rel="noopener noreferrer"
               style={{ color: 'var(--color-accent)', textDecoration: 'underline' }}
             >
-              Google Cloud Credentials →
+              {t('Google Cloud Credentials →')}
             </a>{' '}
-            then paste the Client ID and Client Secret below.
+            {t('then paste the Client ID and Client Secret below.')}
           </div>
           <InlineConnectForm
             fields={[
