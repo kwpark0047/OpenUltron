@@ -3,7 +3,7 @@ import type React from 'react';
 import { useNavigate } from 'react-router';
 import { ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
 import { authHeaders, fetchUltronDiagnostics, synthesizeSpeech, transcribeAudio } from '../lib/api';
-import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
+import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, lookSaid, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
 import { isHindi, isKorean, isKoreanNewChat, isKoreanStop, KO_WAKE_NAMES, koreanServerError, koreanWake, replyIn, wakeOnlyReply, type KoWake } from '../lib/language';
 import { isBargeIn, isPastEcho } from '../lib/echo';
@@ -43,7 +43,8 @@ import { GeminiKeyBox } from '../components/GeminiKeyBox';
  * Loop: listen (browser VAD) -> transcribe -> stream reply (OmniRoute cloud
  * combo, local model as backup) -> speak sentence by sentence -> listen.
  * Rings are SVG rotated by CSS (GPU, crisp at any DPI); the core is the v3
- * neural orb (WebGL, lib/neuralOrb.ts), with the classic canvas web as fallback.
+ * neural orb (WebGL, lib/neuralOrb.ts), with the classic canvas web as fallback. The other look, still called
+ * 'humanoid' in code and on the server, is now the 3D fairy (public/fairy/index.html) in a full-window frame.
  */
 
 const REPO = 'github.com/codeWithNitish01/OpenUltron';
@@ -1126,7 +1127,7 @@ export function UltronPage() {
       const newLook = onPhone() ? lookCommand(text) : null;
       if (newLook) setLook(newLook);
       const command = onPhone() && !newLook ? parseCommand(text, isSynced()) : null;
-      const did = (newLook && LOOK_SAID[newLook]) || (onPhone() && !isSynced() && memoryCommand(text)) || (command && (await runCommand(command)));
+      const did = (newLook && lookSaid(newLook, settingsRef.current.lang)) || (onPhone() && !isSynced() && memoryCommand(text)) || (command && (await runCommand(command)));
       if (runId !== runIdRef.current) return;
       if (did) {
         say({ role: 'ultron', text: did });
@@ -1261,7 +1262,7 @@ export function UltronPage() {
         const to = onPhone() ? askedLook(full) : null; // the AI understood a wish for another look
         if (to) {
           setLook(to);
-          full = pending = LOOK_SAID[to];
+          full = pending = lookSaid(to, settingsRef.current.lang);
         }
         const shown = cleanForSpeech(onPhone() ? full.replace(/\[[^\]]*$/, '') : full, s.creator);
         spokenRef.current = shown;
@@ -2070,7 +2071,7 @@ export function UltronPage() {
       )}
       {headKept.current && (
         <div className="jv-humanoid" style={covered || look !== 'humanoid' ? { display: 'none' } : shown !== look ? { opacity: 0 } : undefined} aria-hidden>
-          <iframe ref={humanoidRef} src={`${humanoidOrigin}/sentinel/index.html`} title={t('Ultron humanoid')} tabIndex={-1}
+          <iframe ref={humanoidRef} src={`${humanoidOrigin}/fairy/index.html`} title={t('Ultron fairy')} tabIndex={-1}
             // its own opaque origin: code it loads from the CDN can never call Ultron's API
             sandbox="allow-scripts"
             // Android shows a blank white page until it has loaded
@@ -2676,7 +2677,7 @@ export function UltronPage() {
               {t('Look')}
               <select value={look} onChange={(e) => setLook(e.target.value as Look)}>
                 <option value="orb">{t('Orb')}</option>
-                <option value="humanoid">{t('Humanoid (Sentinel hologram, full screen)')}</option>
+                <option value="humanoid">{t('Fairy (3D character, full screen)')}</option>
               </select>
             </label>
 
@@ -3243,7 +3244,7 @@ const CSS = `
 
 .jv-look-humanoid .jv-core-wrap{align-self:end;margin-bottom:6px}
 
-.jv-look-humanoid{background:#030102;--panel:rgba(10,2,3,.28)}
+.jv-look-humanoid{background:#120b26;--panel:rgba(14,8,30,.34)}
 .jv-top,.jv-stage,.jv-bar{z-index:1}
 .jv-fold{display:flex;align-items:center;gap:10px;width:100%;min-height:28px;padding:0;border:0;background:none;color:var(--acc);cursor:pointer;font:inherit;text-align:left}
 .jv-fold h2{margin:0!important}

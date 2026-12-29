@@ -494,9 +494,9 @@ export function SettingsPage() {
         <div className="flex flex-col gap-4">
           {/* Appearance */}
           <Section title={t('Appearance')}>
-            <SettingRow label={t('Ultron\'s look')} description={t('The orb, or the humanoid 3D hologram (Sentinel mode). Shown in the Ultron window. You can also just say “change to humanoid” or “back to the orb”.')}>
+            <SettingRow label={t('Ultron\'s look')} description={t('The orb, or the 3D fairy. Shown in the Ultron window. You can also just say “change to the fairy” or “back to the orb”.')}>
               <div className="flex gap-1 p-0.5 rounded-lg" style={{ background: 'var(--color-bg-secondary)' }}>
-                {[['orb', 'Orb'], ['humanoid', 'Humanoid']].map(([value, label]) => (
+                {[['orb', 'Orb'], ['humanoid', 'Fairy']].map(([value, label]) => (
                   <button
                     key={value}
                     onClick={() => switchAvatar(value)}
