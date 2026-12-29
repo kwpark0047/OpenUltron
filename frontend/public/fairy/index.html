@@ -60,7 +60,7 @@ canvas.addEventListener('webglcontextlost', () => { parent.postMessage({ ready: 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, PHONE ? 1.5 : 1.25));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 0.95;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -90,11 +90,11 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.45;
 
-scene.add(new THREE.HemisphereLight(0xd8ccff, 0x2a1850, 0.55));
-const key = new THREE.DirectionalLight(0xfff2ea, 1.7); key.position.set(2.2, 3.2, 5); scene.add(key);
+scene.add(new THREE.HemisphereLight(0xe8dcff, 0x3a2450, 0.5));
+const key = new THREE.DirectionalLight(0xffeadc, 1.9); key.position.set(2.2, 3.2, 5); scene.add(key);
 const rimL = new THREE.DirectionalLight(0x7fe3ff, 2.2); rimL.position.set(-4, 2, -3); scene.add(rimL);
 const rimR = new THREE.DirectionalLight(0xff9fe0, 1.8); rimR.position.set(4, 1.5, -3); scene.add(rimR);
-const fill = new THREE.PointLight(0xc9a8ff, 3, 6, 2); fill.position.set(0, 0.4, 2.2); scene.add(fill);
+const fill = new THREE.PointLight(0xc9a8ff, 1.2, 6, 2); fill.position.set(0, 0.4, 2.2); scene.add(fill);
 
 const glowTex = canvasTex(128, 128, (g) => {
   const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -186,7 +186,7 @@ function colorByY(geo, stops) {
 }
 
 // ------------------------------------------------------------------------------------------------ materials
-const skin = new THREE.MeshPhysicalMaterial({ color: 0xf7dccd, roughness: 0.55, sheen: 0.6, sheenColor: 0xffc9c0, sheenRoughness: 0.5, emissive: 0x3a1610, emissiveIntensity: 0.18 });
+const skin = new THREE.MeshPhysicalMaterial({ color: 0xffd2bd, roughness: 0.55, sheen: 0.6, sheenColor: 0xffb8a8, sheenRoughness: 0.5, emissive: 0x3a1610, emissiveIntensity: 0.08 });
 const hairBump = canvasTex(256, 64, (g, w, h) => {
   g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 220; i++) {
@@ -195,10 +195,10 @@ const hairBump = canvasTex(256, 64, (g, w, h) => {
   }
 }, false);
 hairBump.wrapS = hairBump.wrapT = THREE.RepeatWrapping; hairBump.repeat.set(3, 1);
-const hairMat = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.48, sheen: 1, sheenColor: 0xf1e8ff, sheenRoughness: 0.35, bumpMap: hairBump, bumpScale: 1.2, clearcoat: 0.25, clearcoatRoughness: 0.5 });
-const hair = hairMat(0xb39de8), hairLight = hairMat(0xc6b4f0), hairDeep = hairMat(0x9d86dc);
-const hoodie = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.82, sheen: 1, sheenColor: 0xe9dcff, sheenRoughness: 0.6 });
-const hoodiePlain = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.82, sheen: 1, sheenColor: 0xe9dcff, sheenRoughness: 0.6 });
+const hairMat = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.5, sheen: 0.5, sheenColor: 0xe6dbff, sheenRoughness: 0.4, bumpMap: hairBump, bumpScale: 1.2, clearcoat: 0.25, clearcoatRoughness: 0.5 });
+const hair = hairMat(0x9c82dc), hairLight = hairMat(0xb09ae8), hairDeep = hairMat(0x8468cc);
+const hoodie = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.85, sheen: 0.45, sheenColor: 0xd9ccff, sheenRoughness: 0.6 });
+const hoodiePlain = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.85, sheen: 0.45, sheenColor: 0xd9ccff, sheenRoughness: 0.6 });
 const roseGold = new THREE.MeshPhysicalMaterial({ color: 0xedbba6, metalness: 1, roughness: 0.26, clearcoat: 0.6, emissive: 0x5a2a1c, emissiveIntensity: 0.25 });
 const starGold = roseGold.clone(); starGold.emissive = new THREE.Color(0xffc0d8); starGold.emissiveIntensity = 0.35;
 const shoeMat = new THREE.MeshPhysicalMaterial({ color: 0xc7cdf6, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.15, iridescence: 0.5, iridescenceIOR: 1.4 });
@@ -326,10 +326,10 @@ const onHair = (lat, lon, r) => V(r * Math.cos(lat) * Math.sin(lon), r * HS * Ma
   for (const s of [-1, 1]) for (const [l, d, w] of [[0.9, 0.0, 0.17], [1.08, 0.04, 0.15], [1.25, 0.08, 0.14]]) {
     const pts = [];
     for (let k = 0; k <= 6; k++) {
-      const t = k / 6, lat = lerp(0.55, -0.82 - d, t), lon = s * (l - 0.2 * t + 0.08 * Math.sin(Math.PI * t)), r = 0.69 + 0.06 * t;
+      const t = k / 6, lat = lerp(0.55, -0.66 - d, t), lon = s * (l - 0.16 * t + 0.08 * Math.sin(Math.PI * t)), r = 0.69 + 0.05 * t;
       pts.push(onHair(lat, lon, r));
     }
-    pts[6].add(V(-s * 0.03, 0.03, 0.03));   // the tip flicks in
+    pts[6].add(V(-s * 0.02, 0.02, 0.0));    // the tip turns in
     lock(l > 1 ? hairDeep : hair, pts, (t) => w * (1 - 0.7 * t ** 2) + 0.012, 0.06);
   }
   // strands over the crown and the back, for texture
@@ -350,12 +350,12 @@ const onHair = (lat, lon, r) => V(r * Math.cos(lat) * Math.sin(lon), r * HS * Ma
 const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.22, 16), skin); neck.position.y = 0.44; body.add(neck);
 {
   const prof = [[0.0, 0.43], [0.16, 0.43], [0.26, 0.39], [0.36, 0.31], [0.41, 0.17], [0.43, -0.05], [0.46, -0.3], [0.47, -0.45]].map(([x, y]) => new THREE.Vector2(x, y));
-  const geo = colorByY(new THREE.LatheGeometry(prof, 48), [[0.43, '#8655d6'], [0.05, '#9a7ae6'], [-0.45, '#a4cdf6']]);
+  const geo = colorByY(new THREE.LatheGeometry(prof, 48), [[0.43, '#7240cc'], [0.05, '#8b68e2'], [-0.45, '#86bdf0']]);
   const torso = new THREE.Mesh(geo, hoodie); torso.scale.z = 0.84; body.add(torso);
-  const band = new THREE.Mesh(colorByY(new THREE.LatheGeometry([[0.47, -0.44], [0.48, -0.5], [0.465, -0.58], [0.42, -0.6], [0.0, -0.6]].map(([x, y]) => new THREE.Vector2(x, y)), 48), [[-0.44, '#a9d4f8'], [-0.6, '#9fc9f2']]), hoodie);
+  const band = new THREE.Mesh(colorByY(new THREE.LatheGeometry([[0.47, -0.44], [0.48, -0.5], [0.465, -0.58], [0.42, -0.6], [0.0, -0.6]].map(([x, y]) => new THREE.Vector2(x, y)), 48), [[-0.44, '#8cc2f2'], [-0.6, '#7fb6ea']]), hoodie);
   band.scale.z = 0.84; body.add(band);
-  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 18), hoodiePlain(0x8a5bd8)); hood.scale.set(1.15, 0.72, 0.72); hood.position.set(0, 0.46, -0.2); body.add(hood);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.065, 12, 36), hoodiePlain(0x9064dc)); collar.rotation.x = Math.PI / 2; collar.scale.set(1, 0.85, 1); collar.position.y = 0.43; body.add(collar);
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 18), hoodiePlain(0x7446cc)); hood.scale.set(1.15, 0.72, 0.72); hood.position.set(0, 0.46, -0.2); body.add(hood);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.065, 12, 36), hoodiePlain(0x7c50d2)); collar.rotation.x = Math.PI / 2; collar.scale.set(1, 0.85, 1); collar.position.y = 0.43; body.add(collar);
   const cordMat = hoodiePlain(0xb7a2ee);
   for (const s of [-1, 1]) {
     const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * 0.08, 0.38, 0.2), V(s * 0.085, 0.27, 0.27), V(s * 0.08, 0.12, 0.29)]), 12, 0.012, 6), cordMat);
@@ -371,9 +371,9 @@ const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.22, 16), sk
 function arm(s) {
   const shoulder = new THREE.Group(); shoulder.position.set(s * 0.34, 0.29, 0); body.add(shoulder);
   const pts = [V(0, 0, 0), V(s * 0.05, -0.2, 0.02), V(s * 0.05, -0.4, 0.05), V(s * 0.02, -0.55, 0.07)];
-  const geo = strand(pts, { w: (t) => 0.23 - 0.05 * t + 0.03 * Math.sin(Math.PI * t), seg: 16, rad: 14, out: () => V(0, 0, 1) });
-  const sleeve = new THREE.Mesh(colorByY(geo, [[0, '#8d5fda'], [-0.55, '#a7c6f4']]), hoodie); shoulder.add(sleeve);
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.03, 10, 24), hoodiePlain(0xa9cdf6)); cuff.position.set(s * 0.02, -0.55, 0.07); cuff.rotation.x = Math.PI / 2; shoulder.add(cuff);
+  const geo = strand(pts, { w: (t) => 0.23 - 0.05 * t + 0.03 * Math.sin(Math.PI * t), seg: 16, rad: 14, out: () => V(0, 0, 1), caps: false });
+  const sleeve = new THREE.Mesh(colorByY(geo, [[0, '#7a4cd2'], [-0.55, '#93b8f0']]), hoodie); shoulder.add(sleeve);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.03, 10, 24), hoodiePlain(0x8fc0f0)); cuff.position.set(s * 0.02, -0.55, 0.07); cuff.rotation.x = Math.PI / 2; shoulder.add(cuff);
   const hand = new THREE.Group(); hand.position.set(s * 0.02, -0.63, 0.07); shoulder.add(hand);
   const palm = new THREE.Mesh(new THREE.SphereGeometry(0.072, 18, 14), skin); palm.scale.set(1, 1.15, 0.8); hand.add(palm);
   const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), skin); thumb.scale.set(1, 1.5, 1); thumb.position.set(-s * 0.05, 0.02, 0.04); thumb.rotation.z = -s * 0.5; hand.add(thumb);
@@ -396,7 +396,7 @@ wand.position.set(0, -0.02, 0.03);
 // legs and shoes (pearl straps, little bows)
 function leg(s) {
   const hip = new THREE.Group(); hip.position.set(s * 0.14, -0.52, 0.02); body.add(hip);
-  const thigh = new THREE.Mesh(strand([V(0, 0.05, 0), V(s * 0.01, -0.2, 0.03), V(s * 0.015, -0.44, 0.0)], { w: (t) => 0.165 - 0.05 * t, seg: 10, rad: 14 }), skin);
+  const thigh = new THREE.Mesh(strand([V(0, 0.05, 0), V(s * 0.01, -0.2, 0.03), V(s * 0.015, -0.44, 0.0)], { w: (t) => 0.19 - 0.06 * t, seg: 10, rad: 14 }), skin);
   hip.add(thigh);
   const foot = new THREE.Group(); foot.position.set(s * 0.015, -0.5, 0.0); foot.rotation.x = 0.45; hip.add(foot);
   const shoe = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), shoeMat); shoe.scale.set(0.095, 0.072, 0.15); shoe.position.set(0, -0.01, 0.045); foot.add(shoe);
@@ -417,10 +417,10 @@ const wingTex = canvasTex(512, 512, (g) => {
   path.bezierCurveTo(360, 350, 190, 455, 26, 492);
   g.save(); g.clip(path);
   const f = g.createLinearGradient(30, 490, 460, 40);
-  f.addColorStop(0, 'rgba(150,230,255,0.62)'); f.addColorStop(0.5, 'rgba(196,176,255,0.48)'); f.addColorStop(1, 'rgba(255,175,232,0.6)');
+  f.addColorStop(0, 'rgba(120,215,255,0.72)'); f.addColorStop(0.5, 'rgba(170,150,255,0.62)'); f.addColorStop(1, 'rgba(250,150,225,0.72)');
   g.fillStyle = f; g.fillRect(0, 0, 512, 512);
   const inner = g.createRadialGradient(280, 200, 20, 260, 240, 300);
-  inner.addColorStop(0, 'rgba(255,255,255,0.0)'); inner.addColorStop(1, 'rgba(210,240,255,0.35)');
+  inner.addColorStop(0, 'rgba(255,255,255,0.0)'); inner.addColorStop(1, 'rgba(190,235,255,0.3)');
   g.fillStyle = inner; g.fillRect(0, 0, 512, 512);
   // swirl veins
   const spiral = (cx, cy, r0, turns, dir, width) => {
@@ -436,19 +436,19 @@ const wingTex = canvasTex(512, 512, (g) => {
     g.beginPath(); g.moveTo(60, 470); g.bezierCurveTo(200, 400, 330, 330, 440, 200); g.lineWidth = wd * 0.7; g.stroke();
   }
   g.restore();
-  g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 7; g.shadowColor = 'rgba(160,230,255,1)'; g.shadowBlur = 10; g.stroke(path);
+  g.strokeStyle = 'rgba(235,245,255,0.7)'; g.lineWidth = 5; g.shadowColor = 'rgba(160,230,255,0.8)'; g.shadowBlur = 5; g.stroke(path);
 });
 const wingMat = new THREE.MeshPhysicalMaterial({
-  map: wingTex, emissiveMap: wingTex, emissive: 0xffffff, emissiveIntensity: 0.45, transparent: true, side: THREE.DoubleSide,
+  map: wingTex, emissiveMap: wingTex, emissive: 0xffffff, emissiveIntensity: 0.22, transparent: true, side: THREE.DoubleSide,
   depthWrite: false, roughness: 0.15, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessRange: [200, 900], alphaTest: 0.01,
 });
 const wingGeo = new THREE.PlaneGeometry(1, 1, 12, 12); wingGeo.translate(0.5, 0.5, 0);
-{ const p = wingGeo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -0.14 * p.getX(i) ** 2 + 0.05 * p.getY(i)); wingGeo.computeVertexNormals(); }
+{ const p = wingGeo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -0.14 * p.getX(i) ** 2 - 0.03 * p.getY(i)); wingGeo.computeVertexNormals(); }
 const wings = [];
 for (const s of [-1, 1]) {
-  const hinge = new THREE.Group(); hinge.position.set(s * 0.06, 0.2, -0.3); hinge.scale.x = s; body.add(hinge);
-  const upper = new THREE.Mesh(wingGeo, wingMat); upper.scale.set(1.12, 1.05, 1); upper.rotation.z = 0.12; upper.position.set(0, 0.02, 0);
-  const lower = new THREE.Mesh(wingGeo, wingMat); lower.scale.set(0.72, 0.62, 1); lower.rotation.z = -1.0; lower.position.set(0.02, -0.04, 0.01);
+  const hinge = new THREE.Group(); hinge.position.set(s * 0.1, 0.2, -0.4); hinge.scale.x = s; body.add(hinge);
+  const upper = new THREE.Mesh(wingGeo, wingMat); upper.scale.set(1.35, 1.25, 1); upper.rotation.z = 0.08; upper.position.set(0, 0.02, 0);
+  const lower = new THREE.Mesh(wingGeo, wingMat); lower.scale.set(0.92, 0.78, 1); lower.rotation.z = -1.0; lower.position.set(0.02, -0.04, 0.01);
   hinge.add(upper, lower);
   wings.push({ hinge, upper, lower, s });
 }
@@ -478,13 +478,13 @@ const pointMat = (frag) => new THREE.ShaderMaterial({
   fragmentShader: frag,
 });
 // drifting bubbles
-const BUB = PHONE ? 90 : 170;
+const BUB = PHONE ? 40 : 70;
 const bubbles = (() => {
   const g = new THREE.BufferGeometry(), pos = [], size = [], s = [];
   for (let i = 0; i < BUB; i++) {
     const a = rnd() * TAU, r = 0.7 + rnd() * 1.9;
     pos.push(Math.cos(a) * r, rnd() * 4.2 - 2, Math.sin(a) * r * 0.6 - 0.2);
-    size.push(rnd() < 0.25 ? 26 + rnd() * 30 : 6 + rnd() * 10); s.push(rnd());
+    size.push(rnd() < 0.15 ? 16 + rnd() * 16 : 5 + rnd() * 8); s.push(rnd());
   }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('aSize', new THREE.Float32BufferAttribute(size, 1));
@@ -498,7 +498,7 @@ const bubbles = (() => {
       float ring = smoothstep(0.72, 0.88, d) * smoothstep(1.0, 0.9, d);
       float tw = 0.65 + 0.35 * sin(uTime * (1.5 + vSeed * 3.0) + vSeed * 30.0);
       vec3 c = mix(vec3(0.62, 0.86, 1.0), vec3(0.95, 0.72, 1.0), vSeed);
-      gl_FragColor = vec4(c, (core * 0.55 + ring * 0.7) * vA * tw * (0.55 + 0.45 * uGlow));
+      gl_FragColor = vec4(c, (core * 0.35 + ring * 0.45) * vA * tw * (0.5 + 0.5 * uGlow));
     }`);
   m.defines = { DRIFT: 1 };
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts); return pts;
@@ -563,7 +563,7 @@ function stepSparks(dt) {
 // ------------------------------------------------------------------------------------------------ post
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.5, 0.9);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.4, 1.0);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -616,8 +616,8 @@ function update(dt) {
 
   // mouth: syllables while speaking, a small purse while thinking
   const open = w.speak * clamp(syl, 0, 1);
-  openMouth.scale.set(0.04 + 0.012 * open, 0.001 + 0.042 * open, 0.02);
-  smile.visible = open < 0.18;
+  openMouth.scale.set(0.042 + 0.02 * open, 0.001 + 0.058 * open, 0.02);
+  smile.visible = open < 0.12;
   mouth.scale.set(1 - 0.3 * w.think, 1, 1);
 
   // arms: wand arm out and down, free arm outstretched; the free hand talks, the wand circles while thinking
@@ -639,8 +639,8 @@ function update(dt) {
   const freq = 2.2 + 1.0 * w.listen + 0.4 * w.think + 1.4 * w.speak, amp = (0.16 + 0.08 * w.speak) * (CALM ? 0.4 : 1);
   wingPhase += dt * freq * TAU;
   const flap = amp * Math.sin(wingPhase);
-  for (const wg of wings) { wg.hinge.rotation.y = wg.s * (0.42 + flap); wg.lower.rotation.y = 0.12 * Math.sin(wingPhase - 0.6); }
-  wingMat.emissiveIntensity = 0.38 + 0.25 * w.speak * syl + 0.12 * w.listen;
+  for (const wg of wings) { wg.hinge.rotation.y = wg.s * (0.22 + flap); wg.lower.rotation.y = 0.12 * Math.sin(wingPhase - 0.6); }
+  wingMat.emissiveIntensity = 0.2 + 0.2 * w.speak * syl + 0.1 * w.listen;
 
   // particles
   star.getWorldPosition(tmp);
